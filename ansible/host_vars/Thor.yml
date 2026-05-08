@@ -11,9 +11,11 @@ extra_pacman_packages:
   - nvtop                # GPU process monitor
 
 extra_aur_packages:
+  - mongodb-bin
   - unifi
 
-extra_services_enable: []
+extra_services_enable:
+  - unifi.service
 
 hyprland_option_overrides:
   nvidia: "ON"
