@@ -46,6 +46,7 @@ pacman_packages:
   - zellij
 
   # Networking
+  - net-tools
   - networkmanager
   - openssh
   - tailscale

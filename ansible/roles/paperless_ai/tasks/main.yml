@@ -1,0 +1,69 @@
+---
+# Role: paperless_ai
+# Local LLM stack: Ollama (CUDA) + paperless-ai container.
+# Only runs on hosts with paperless_ai_enabled: true in host_vars.
+
+- name: Install Ollama with CUDA backend
+  become: true
+  community.general.pacman:
+    name:
+      - ollama
+      - ollama-cuda
+    state: present
+
+- name: Ensure ollama.service drop-in directory exists
+  become: true
+  ansible.builtin.file:
+    path: /etc/systemd/system/ollama.service.d
+    state: directory
+    mode: '0755'
+
+- name: Make Ollama listen on all interfaces (reachable from Docker)
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/ollama.service.d/override.conf
+    mode: '0644'
+    content: |
+      [Service]
+      Environment="OLLAMA_HOST=0.0.0.0:11434"
+  register: ollama_override
+
+- name: Install paperless-ai systemd unit
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/paperless-ai.service
+    mode: '0644'
+    content: |
+      [Unit]
+      Description=Paperless-AI extension
+      After=docker.service ollama.service
+      Requires=docker.service
+
+      [Service]
+      Type=exec
+      ExecStartPre=-/usr/bin/docker rm -f paperless-ai
+      ExecStartPre=-/usr/bin/docker pull clusterzx/paperless-ai
+      ExecStart=/usr/bin/docker run --rm --name paperless-ai \
+        --add-host=host.docker.internal:host-gateway \
+        --network bridge \
+        -v paperless-ai_data:/app/data \
+        -p 3000:3000 \
+        clusterzx/paperless-ai
+      ExecStop=/usr/bin/docker stop paperless-ai
+      Restart=always
+      RestartSec=10
+
+      [Install]
+      WantedBy=multi-user.target
+  register: paperless_ai_unit
+
+- name: Enable and start Ollama and paperless-ai
+  become: true
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: "{{ 'restarted' if (ollama_override.changed or paperless_ai_unit.changed) else 'started' }}"
+    daemon_reload: true
+  loop:
+    - ollama
+    - paperless-ai

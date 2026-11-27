@@ -19,6 +19,8 @@
     - aur
     - services
     - hardware
+    - role: paperless_ai
+      when: paperless_ai_enabled | default(false)
     - secureboot
     - hyprland
     - chezmoi

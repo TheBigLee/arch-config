@@ -21,3 +21,6 @@ hyprland_option_overrides:
   nvidia: "ON"
   nouveau: "ON"   # Blacklist nouveau
   bluetooth: "OFF"
+
+# Local LLM stack: Ollama (CUDA) + paperless-ai on :3000
+paperless_ai_enabled: true
