@@ -81,6 +81,18 @@
     state: directory
     mode: '0755'
 
+- name: Ensure zellij plugins directory exists
+  ansible.builtin.file:
+    path: "{{ ansible_facts['env']['HOME'] }}/.config/zellij/plugins"
+    state: directory
+    mode: '0755'
+
+- name: Download zellij-autolock plugin
+  ansible.builtin.get_url:
+    url: "https://github.com/fresh2dev/zellij-autolock/releases/download/{{ zellij_autolock_version }}/zellij-autolock.wasm"
+    dest: "{{ ansible_facts['env']['HOME'] }}/.config/zellij/plugins/zellij-autolock.wasm"
+    mode: '0644'
+
 - name: Configure SDDM autologin and keyboard layout
   become: true
   ansible.builtin.copy:

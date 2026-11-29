@@ -44,6 +44,7 @@ pacman_packages:
   - lazygit
   - zoxide
   - zellij
+  - tree-sitter-cli
 
   # Networking
   - net-tools
@@ -86,6 +87,7 @@ pacman_packages:
   - ollama
   - pwgen
   - steam
+  - nextcloud-client
   - syncthing
   - thunderbird
 
@@ -93,7 +95,7 @@ aur_packages:
   - 1password
   - 1password-cli
   - claude-code
-  - devpod-bin
+  - languagetool
   - opencode
   - openshift-client-bin
   - jsonnet-language-server
@@ -112,6 +114,7 @@ systemd_services_enable:
   - sshd
   - tailscaled
   - docker
+  - languagetool
 
 systemd_services_disable: []
 
@@ -137,6 +140,8 @@ hyprland_options:
   nouveau: "OFF"
 
 chezmoi_repo: https://github.com/TheBigLee/dot-chezmoi
+
+zellij_autolock_version: "0.2.2"
 
 # No default — must be set in host_vars/<hostname>.yml
 # hostname: ~
