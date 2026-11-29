@@ -26,12 +26,13 @@ Partition your disks, then set up LUKS + LVM manually:
 
 ```bash
 # Open LUKS
-cryptsetup open /dev/<luks-part> cryptroot
+cryptsetup open /dev/<luks-part> cryptlvm   # must match LUKS_MAPPER in pre-install.sh
 
 # LVM inside LUKS
-pvcreate /dev/mapper/cryptroot
-vgcreate vg0 /dev/mapper/cryptroot
+pvcreate /dev/mapper/cryptlvm
+vgcreate vg0 /dev/mapper/cryptlvm
 lvcreate -L 60G vg0 -n root
+lvcreate -L 16G vg0 -n swap   # optional — pre-install.sh skips swap if absent
 lvcreate -l 100%FREE vg0 -n home
 
 # Format
@@ -56,11 +57,12 @@ bash pre-install.sh
 ```
 
 What it does:
-- `pacstrap` — base, linux, lvm2, efibootmgr, sbctl
-- `mkinitcpio` — `encrypt` + `lvm2` hooks, UKI output to `/efi/EFI/Linux/`
-- `/etc/kernel/cmdline` — `rd.luks.name=<uuid>=cryptroot root=/dev/vg0/root`
+- `pacstrap` — base, linux, lvm2, efibootmgr, networkmanager, zsh, plymouth, ...
+- Swap — `mkswap`/`swapon` on `/dev/<LVM_VG>/<LVM_SWAP_LV>` if it exists
+- `mkinitcpio` — `systemd` + `sd-encrypt` + `lvm2` hooks, UKI output to `/efi/EFI/Linux/`
+- `/etc/kernel/cmdline` — `rd.luks.name=<uuid>=<LUKS_MAPPER> root=/dev/mapper/<LVM_VG>-<LVM_ROOT_LV>`
 - `efibootmgr` — UEFI boot entries pointing directly to the UKIs (no bootloader)
-- Creates user, enables NetworkManager, clones this repo
+- Creates user (wheel, sudo with password), enables NetworkManager, clones this repo
 
 ```bash
 umount -R /mnt && reboot
@@ -83,9 +85,7 @@ What it does, in order:
 | Install paru | Builds from AUR if not present |
 | Install chezmoi | Via paru |
 | Clone config repo | Pulls this repo if not already present |
-| Install pacman hook | Auto-updates `pkglist.txt` / `aur-pkglist.txt` after every transaction |
-| Run Ansible | `ansible-playbook -i inventory setup.yml --limit $(hostname)` |
-| Apply chezmoi | `chezmoi init --apply <CHEZMOI_REPO>` |
+| Run Ansible | `ansible-playbook -i inventory setup.yml --limit $(hostname)` — includes `chezmoi init --apply` |
 | Run Hyprland installer | Interactive — see note below |
 
 > **Hyprland installer note:** The [Arch-Hyprland](https://github.com/LinuxBeginnings/Arch-Hyprland)
@@ -111,7 +111,7 @@ sbctl status      # should show: Secure Boot enabled, Setup Mode off
 sbctl verify      # all files should show ✓
 ```
 
-From this point on, `sbctl` re-signs UKIs automatically via its pacman hook whenever the kernel is updated.
+From this point on, sbctl's mkinitcpio post hook re-signs the UKIs automatically whenever they are rebuilt (e.g. kernel update).
 
 ---
 
@@ -131,7 +131,9 @@ NewHost  ansible_connection=local
 hostname: NewHost
 timezone: Europe/Zurich
 
-extra_pacman_packages: []
+extra_pacman_packages:
+  - amd-ucode            # or intel-ucode — CPU microcode
+  # GPU drivers, e.g. nvidia-open/nvidia-utils or mesa/vulkan-intel
 extra_aur_packages: []
 extra_services_enable: []
 
@@ -148,17 +150,12 @@ hyprland_option_overrides:
 
 ### Packages
 
-Packages are tracked automatically. After any `pacman -S` or `pacman -R`, the hook updates:
-- `pkglist.txt` — explicit pacman packages (`pacman -Qqe`)
-- `aur-pkglist.txt` — AUR packages (`pacman -Qqm`)
-
-Commit and push these files to keep the repo current.
-
-To restore packages on a new system:
+Declared in `ansible/vars/packages.yml` (all machines) and
+`ansible/host_vars/<hostname>.yml` (per machine). To find drift between what's
+installed and what's declared:
 
 ```bash
-pacman -S --needed - < pkglist.txt
-paru -S --needed - < aur-pkglist.txt
+./lint-packages.py
 ```
 
 ### Dotfiles
@@ -170,8 +167,8 @@ chezmoi apply         # apply repo → machine
 chezmoi cd            # jump to the chezmoi source directory
 ```
 
-Machine-specific config goes in `.chezmoi.toml.tmpl` — the `machine_type` variable
-is set based on hostname and can be used to template any managed file.
+Dotfiles live in the separate [dot-chezmoi](https://github.com/TheBigLee/dot-chezmoi) repo
+(`chezmoi_repo` in `ansible/vars/packages.yml`). Machine-specific templating belongs there.
 
 ### Re-running Ansible
 
@@ -196,11 +193,7 @@ ansible-playbook -i inventory setup.yml --limit "$(hostname)" --tags services --
 arch-config/
 ├── pre-install.sh              # Phase 1: pacstrap + chroot config (run from ISO)
 ├── install.sh                  # Phase 2: post-boot bootstrap
-├── .chezmoi.toml.tmpl          # chezmoi machine config template
-├── pkglist.txt                 # auto-updated by pacman hook
-├── aur-pkglist.txt             # auto-updated by pacman hook
-├── pacman-hooks/
-│   └── pkglist.hook            # installed to /etc/pacman.d/hooks/
+├── lint-packages.py            # report installed vs declared package drift
 └── ansible/
     ├── setup.yml               # main playbook
     ├── inventory               # machine list
@@ -210,10 +203,11 @@ arch-config/
     │   ├── Thor.yml            # desktop overrides
     │   └── Freya.yml           # laptop overrides
     └── roles/
-        ├── base/               # pacman packages, locale, timezone, hostname, shell
+        ├── base/               # pacman packages, locale, timezone, hostname, shell, sudo
         ├── aur/                # paru AUR installs
-        ├── services/           # systemd enable/disable
-        ├── hardware/           # auto-detects CPU/GPU, installs microcode + drivers
+        ├── services/           # systemd enable/disable (system + user)
+        ├── paperless_ai/       # Ollama + paperless-ai, ports limited to lo/tailscale0
         ├── secureboot/         # sbctl key enrollment + UKI signing
-        └── hyprland/           # clones Arch-Hyprland, writes preset.conf
+        ├── hyprland/           # clones Arch-Hyprland, writes preset.conf
+        └── chezmoi/            # chezmoi init --apply
 ```

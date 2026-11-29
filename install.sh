@@ -5,7 +5,6 @@ set -euo pipefail
 
 CONFIG_REPO="${CONFIG_REPO:-https://github.com/TheBigLee/arch-config}"
 CONFIG_DIR="$HOME/arch-config"
-CHEZMOI_REPO="${CHEZMOI_REPO:-https://github.com/TheBigLee/dot-chezmoi}"
 
 # Colors
 RED='\033[0;31m'
@@ -87,38 +86,23 @@ run_hyprland_installer() {
     bash install.sh --preset preset.conf
 }
 
-apply_chezmoi() {
-    info "Applying chezmoi dotfiles from $CHEZMOI_REPO..."
-    chezmoi init --apply "$CHEZMOI_REPO"
-}
-
-install_pacman_hook() {
-    info "Installing pacman hook for package list tracking..."
-    sudo install -Dm644 "$CONFIG_DIR/pacman-hooks/pkglist.hook" \
-        /etc/pacman.d/hooks/pkglist.hook
-}
-
 main() {
     require_non_root
 
     info "=== Arch Linux reproducible setup bootstrap ==="
     info "Config repo:  $CONFIG_REPO"
-    info "Chezmoi repo: $CHEZMOI_REPO"
     echo
 
     install_base_deps
     install_paru
     install_chezmoi
     clone_config
-    install_pacman_hook
-    run_ansible
-    apply_chezmoi
+    run_ansible   # includes the chezmoi role (init --apply)
     run_hyprland_installer
 
     echo
     info "=== Bootstrap complete! ==="
     info "Reboot to enter Hyprland via SDDM."
-    warn "Remember to push updated pkglist.txt and aur-pkglist.txt to your repo."
 }
 
 main "$@"
