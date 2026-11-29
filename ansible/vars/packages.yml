@@ -144,6 +144,11 @@ pacman_packages:
   - qt6ct
   - kvantum
 
+  # Desktop: SDDM theme (simple_sddm_2) dependencies
+  - qt6-svg
+  - qt6-virtualkeyboard
+  - qt6-multimedia-ffmpeg
+
   # Desktop: screenshots, clipboard, recording
   - swappy
   - cliphist
@@ -236,8 +241,12 @@ aur_packages:
   # Desktop: Hyprland core
   - hyprmod
 
+  # Desktop: GTK theme, icons, cursor, Kvantum theme
+  - flat-remix-gtk
+  - flat-remix
+  - bibata-cursor-theme-bin
+
   # Desktop: bar, notifications, launcher, wallpaper
-  - waybar-weather
   - wlogout
   - wallust
 
@@ -245,10 +254,14 @@ aur_packages:
   - ttf-victor-mono
 
   # Tools and apps
-  - kharon
   - ksd
   - devpod-community-bin
   - spotify
+
+# Not in the AUR: built with makepkg from the PKGBUILD in the package's own repo
+pkgbuild_packages:
+  - name: kharon
+    repo: https://github.com/vshn/kharon.git
 
 systemd_services_enable:
   - NetworkManager
@@ -271,24 +284,6 @@ systemd_user_services_enable:
 locale: en_US.UTF-8
 keyboard_layout: ch
 
-# Default Hyprland installer options — override keys in host_vars/<hostname>.yml
-# via hyprland_option_overrides: { key: "ON/OFF" }
-hyprland_options:
-  sddm: "ON"
-  sddm_theme: "ON"
-  gtk_themes: "ON"
-  bluetooth: "OFF"
-  thunar: "ON"
-  quickshell: "OFF"
-  xdph: "ON"
-  zsh: "OFF"
-  pokemon: "OFF"
-  rog: "OFF"
-  dots: "ON"
-  input_group: "ON"
-  nvidia: "OFF"
-  nouveau: "OFF"
-
 chezmoi_repo: https://github.com/TheBigLee/dot-chezmoi
 
 zellij_autolock_version: "0.2.2"
@@ -296,4 +291,3 @@ zellij_autolock_version: "0.2.2"
 # No default — must be set in host_vars/<hostname>.yml
 # hostname: ~
 # timezone: ~
-hyprland_option_overrides: {}

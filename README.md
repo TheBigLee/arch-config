@@ -86,12 +86,10 @@ What it does, in order:
 | Install chezmoi | Via paru |
 | Clone config repo | Pulls this repo if not already present |
 | Run Ansible | `ansible-playbook -i inventory setup.yml --limit $(hostname)` — includes `chezmoi init --apply` |
-| Run Hyprland installer | Interactive — see note below |
 
-> **Hyprland installer note:** The [Arch-Hyprland](https://github.com/LinuxBeginnings/Arch-Hyprland)
-> installer uses whiptail dialogs. When the options checklist appears, refer to
-> `~/Arch-Hyprland/preset.conf` — Ansible writes this file with the right ON/OFF
-> values for your machine.
+The Hyprland desktop needs no installer: packages come from `ansible/vars/packages.yml`,
+system settings (SDDM theme, GTK/cursor theme, `input` group) from the `desktop` role,
+and all desktop dotfiles (Hyprland, waybar, rofi, kitty, …) from chezmoi.
 
 ---
 
@@ -136,11 +134,10 @@ extra_pacman_packages:
   # GPU drivers, e.g. nvidia-open/nvidia-utils or mesa/vulkan-intel
 extra_aur_packages: []
 extra_services_enable: []
-
-hyprland_option_overrides:
-  bluetooth: "OFF"
-  nvidia: "OFF"
 ```
+
+Desktop dotfiles in the chezmoi repo are host-gated (`.chezmoiignore` and the
+monitor block in `~/.config/hypr/hyprland.lua`): add the new hostname there too.
 
 **3.** Run `pre-install.sh` on the new machine with `HOSTNAME=NewHost`, then `install.sh`.
 
@@ -198,7 +195,7 @@ arch-config/
     ├── setup.yml               # main playbook
     ├── inventory               # machine list
     ├── vars/
-    │   └── packages.yml        # shared defaults (packages, services, hyprland options)
+    │   └── packages.yml        # shared defaults (packages, services)
     ├── host_vars/
     │   ├── Thor.yml            # desktop overrides
     │   └── Freya.yml           # laptop overrides
@@ -208,6 +205,6 @@ arch-config/
         ├── services/           # systemd enable/disable (system + user)
         ├── paperless_ai/       # Ollama + paperless-ai, ports limited to lo/tailscale0
         ├── secureboot/         # sbctl key enrollment + UKI signing
-        ├── hyprland/           # clones Arch-Hyprland, writes preset.conf
+        ├── desktop/            # SDDM theme, GTK/cursor settings, input group
         └── chezmoi/            # chezmoi init --apply
 ```

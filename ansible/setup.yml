@@ -32,5 +32,5 @@
       tags: [paperless_ai]
       when: paperless_ai_enabled | default(false)
     - { role: secureboot, tags: [secureboot] }
-    - { role: hyprland, tags: [hyprland] }
+    - { role: desktop, tags: [desktop] }
     - { role: chezmoi, tags: [chezmoi] }
