@@ -22,7 +22,7 @@ require_non_root() {
 
 install_base_deps() {
     info "Installing base dependencies..."
-    sudo pacman -Sy --needed --noconfirm git base-devel ansible
+    sudo pacman -Syu --needed --noconfirm git base-devel ansible
 }
 
 install_paru() {

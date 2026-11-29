@@ -18,11 +18,14 @@
         regexp: '^#(\[multilib\])\n#(Include = /etc/pacman.d/mirrorlist)'
         replace: '\1\n\2'
 
-    - name: Update pacman database
+    # Sync and upgrade together: syncing alone (pacman -Sy) and then
+    # installing packages is a partial upgrade and breaks shared libraries.
+    - name: Upgrade system
       become: true
       tags: [always]
       community.general.pacman:
         update_cache: true
+        upgrade: true
 
   roles:
     - { role: base, tags: [base] }
