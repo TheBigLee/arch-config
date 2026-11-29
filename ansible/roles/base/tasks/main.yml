@@ -68,6 +68,18 @@
     path: /etc/pacman.d/hooks/pkglist.hook
     state: absent
 
+# makepkg sources /etc/makepkg.conf.d/*.conf after makepkg.conf; the last
+# matching OPTIONS entry wins, so appending !debug overrides the default.
+- name: Disable makepkg debug packages (*-debug) for AUR builds
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/makepkg.conf.d/no-debug.conf
+    mode: '0644'
+    content: |
+      #!/hint/bash
+      # Managed by Ansible (base role)
+      OPTIONS+=(!debug)
+
 - name: Set default shell to zsh for current user
   become: true
   ansible.builtin.user:
