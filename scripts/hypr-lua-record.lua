@@ -10,6 +10,8 @@
 --   window_rules / layer_rules / workspace_rules (in order),
 --   exec          commands run at load or from "hyprland.start" handlers,
 --   events        other hl.on() event names (handlers are not run)
+--   shell         os.execute / io.popen commands issued while loading (not run)
+-- Bind entries carry `seq` (order of the effective bind call); diff tools ignore it.
 -- File reads are real; file writes, os.execute and io.popen are stubbed.
 -- Lua functions passed as actions serialise as "<function>".
 
@@ -19,8 +21,9 @@ local hypr_dir = config_home .. "/hypr"
 local state = {
   config = {}, binds = {}, env = {}, curves = {}, animations = {}, monitors = {},
   window_rules = {}, layer_rules = {}, workspace_rules = {}, gestures = {},
-  exec = {}, dispatch = {}, events = {},
+  exec = {}, dispatch = {}, events = {}, shell = {},
 }
+local bind_seq = 0
 local start_handlers = {}
 local current_submap = ""
 
@@ -93,7 +96,8 @@ function hl.bind(chord, action, opts, extra)
   if type(action) == "string" and (type(opts) ~= "table" or extra ~= nil) then
     key, action, opts = action, opts, extra
   end
-  state.binds[current_submap .. "|" .. normalise_chord(chord, key)] = { action = action, opts = opts or {} }
+  bind_seq = bind_seq + 1
+  state.binds[current_submap .. "|" .. normalise_chord(chord, key)] = { action = action, opts = opts or {}, seq = bind_seq }
 end
 
 function hl.unbind(chord, key)
@@ -141,10 +145,14 @@ io.open = function(path, mode)
   if mode and mode:find("[wa+]") then return nil, "writes disabled in recorder" end
   return real_open(path, mode)
 end
-io.popen = function()
+io.popen = function(cmd)
+  state.shell[#state.shell + 1] = "popen: " .. tostring(cmd)
   return { read = function() return "" end, lines = function() return function() end end, close = function() return true end }
 end
-os.execute = function() return true, "exit", 0 end
+os.execute = function(cmd)
+  state.shell[#state.shell + 1] = "execute: " .. tostring(cmd)
+  return true, "exit", 0
+end
 
 local real_getenv = os.getenv
 os.getenv = function(k)
@@ -163,6 +171,25 @@ end
 for _, fn in ipairs(start_handlers) do
   local ok2, err2 = pcall(fn)
   if not ok2 then io.stderr:write("start handler error: " .. tostring(err2) .. "\n") end
+end
+
+-- Function binds: run each one in the stub and record what it does
+-- ({effects = [...]}) instead of an opaque "<function>".
+local function capture_effects(fn)
+  local saved_exec, saved_dispatch, saved_config = state.exec, state.dispatch, state.config
+  state.exec, state.dispatch, state.config = {}, {}, {}
+  local ok_fn, err_fn = pcall(fn)
+  local effects = { exec = state.exec, dispatch = state.dispatch, config = state.config }
+  if not ok_fn then effects.error = tostring(err_fn):gsub("^.-:%d+: ", "") end
+  state.exec, state.dispatch, state.config = saved_exec, saved_dispatch, saved_config
+  return { effects = effects }
+end
+local bind_keys = {}
+for k in pairs(state.binds) do bind_keys[#bind_keys + 1] = k end
+table.sort(bind_keys)
+for _, k in ipairs(bind_keys) do
+  local b = state.binds[k]
+  if type(b.action) == "function" then b.action = capture_effects(b.action) end
 end
 
 -- monitors map -> list sorted by output
