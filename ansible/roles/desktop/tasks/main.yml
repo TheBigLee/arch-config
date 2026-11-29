@@ -17,6 +17,16 @@
     dest: /usr/share/sddm/themes/simple_sddm_2
     version: "{{ sddm_theme_version }}"
 
+# The greeter runs this QML at the login screen: it must not be user-writable.
+# (The installer left it owned by the user; git does not fix ownership.)
+- name: Make SDDM theme root-owned
+  become: true
+  ansible.builtin.file:
+    path: /usr/share/sddm/themes/simple_sddm_2
+    owner: root
+    group: root
+    recurse: true
+
 - name: Configure SDDM theme
   become: true
   ansible.builtin.copy:
