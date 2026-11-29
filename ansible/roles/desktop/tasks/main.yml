@@ -27,6 +27,14 @@
     group: root
     recurse: true
 
+# No package owns /etc/sddm.conf.d: create it, or the copy fails on a fresh install.
+- name: Create /etc/sddm.conf.d
+  become: true
+  ansible.builtin.file:
+    path: /etc/sddm.conf.d
+    state: directory
+    mode: '0755'
+
 - name: Configure SDDM theme
   become: true
   ansible.builtin.copy:
