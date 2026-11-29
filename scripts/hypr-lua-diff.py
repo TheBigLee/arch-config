@@ -30,7 +30,8 @@ import json
 import re
 import sys
 
-WRAPPED = re.compile(r"fi; (.*)' >>'[^']*' 2>&1 & }$", re.S)
+# Greedy prefix: the command follows the wrapper's LAST `fi; `.
+WRAPPED = re.compile(r".*fi; (.*?)' >>'[^']*' 2>&1 & }$", re.S)
 
 
 def inner_cmd(cmd: str) -> str:

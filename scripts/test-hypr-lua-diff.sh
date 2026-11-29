@@ -4,7 +4,8 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
 fail=0
-wrap() { printf "test -e '/tmp/m' || { touch '/tmp/m' && sh -c 'wait-for-socket; fi; %s' >>'/tmp/log' 2>&1 & }" "$1"; }
+# Mirrors KooL's real wrapper: several `fi;` before the command.
+wrap() { printf "test -e '/tmp/m' || { touch '/tmp/m' && sh -c 'while x; do if y; then break; fi; done; if z; then w; fi; %s' >>'/tmp/log' 2>&1 & }" "$1"; }
 
 cat > "$t/base.json" <<JSON
 {"binds": {"|SUPER + 1": {"action": {"effects": {"exec": [], "dispatch": [{"dsp": "focus", "args": [{"workspace": 1}]}], "config": []}}, "opts": {"description": "ws 1"}, "seq": 1},

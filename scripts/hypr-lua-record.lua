@@ -77,7 +77,14 @@ local hl = {}
 function hl.config(t) deep_merge(state.config, t) end
 function hl.env(k, v) state.env[k] = v end
 function hl.curve(name, def) state.curves[name] = def end
-function hl.animation(t) state.animations[t.leaf or tostring(#state.animations + 1)] = t end
+local anim_seq = 0
+function hl.animation(t)
+  -- Order matters (a parent leaf set after a child overrides it): keep `seq`.
+  anim_seq = anim_seq + 1
+  local rec = deep_merge({}, t)
+  rec.seq = anim_seq
+  state.animations[t.leaf or tostring(anim_seq)] = rec
+end
 function hl.window_rule(t) state.window_rules[#state.window_rules + 1] = t end
 function hl.layer_rule(t) state.layer_rules[#state.layer_rules + 1] = t end
 function hl.workspace_rule(t) state.workspace_rules[#state.workspace_rules + 1] = t end
