@@ -38,4 +38,7 @@ else echo "PASS: changed bind command detected"; fi
 # Same input twice → identical output (deterministic).
 lua5.4 "$here/hypr-lua-record.lua" "$cfg" > "$tmp/c.json" 2>/dev/null
 cmp -s "$tmp/a.json" "$tmp/c.json" && echo "PASS: deterministic" || { echo "FAIL: output not deterministic"; fail=1; }
+# Output must not depend on the live session's instance signature.
+HYPRLAND_INSTANCE_SIGNATURE=other-session lua5.4 "$here/hypr-lua-record.lua" "$cfg" > "$tmp/d.json" 2>/dev/null
+cmp -s "$tmp/a.json" "$tmp/d.json" && echo "PASS: independent of HYPRLAND_INSTANCE_SIGNATURE" || { echo "FAIL: depends on HYPRLAND_INSTANCE_SIGNATURE"; fail=1; }
 exit $fail

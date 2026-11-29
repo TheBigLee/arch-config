@@ -167,6 +167,8 @@ end
 local real_getenv = os.getenv
 os.getenv = function(k)
   if k == "XDG_CONFIG_HOME" then return config_home end
+  -- Fixed value: run-once markers must not depend on the live session.
+  if k == "HYPRLAND_INSTANCE_SIGNATURE" then return "recorder" end
   if k == "HOME" and config_home:match("/%.config$") then return config_home:gsub("/%.config$", "") end
   return real_getenv(k)
 end
