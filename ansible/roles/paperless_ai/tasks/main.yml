@@ -2,14 +2,70 @@
 # Role: paperless_ai
 # Local LLM stack: Ollama (CUDA) + paperless-ai container.
 # Only runs on hosts with paperless_ai_enabled: true in host_vars.
+#
+# Network exposure: both services listen on all interfaces, but the
+# local-guard nftables table drops their ports unless traffic arrives on
+# loopback or tailscale0. paperless-ai uses host networking so the guard
+# applies (Docker-published ports would bypass the INPUT hook via DNAT).
 
-- name: Install Ollama with CUDA backend
+- name: Install Ollama with CUDA backend and nftables
   become: true
   community.general.pacman:
     name:
       - ollama
       - ollama-cuda
+      - nftables
     state: present
+
+- name: Install local-guard nftables ruleset
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/nftables-local-guard.nft
+    mode: '0644'
+    validate: /usr/bin/nft -c -f %s
+    content: |
+      #!/usr/bin/nft -f
+      # Managed by Ansible (paperless_ai role).
+      # Separate table so it never touches Docker's or Tailscale's rules.
+      # The leading create/delete pair makes reloading idempotent.
+      table inet local_guard
+      delete table inet local_guard
+      table inet local_guard {
+        chain input {
+          type filter hook input priority filter; policy accept;
+          tcp dport { {{ paperless_ai_guarded_ports | join(', ') }} } iifname != { "lo", "tailscale0" } drop
+        }
+      }
+  register: guard_rules
+
+- name: Install local-guard systemd unit
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/local-guard.service
+    mode: '0644'
+    content: |
+      [Unit]
+      Description=Restrict Ollama/paperless-ai ports to loopback and Tailscale
+      Before=network-pre.target ollama.service paperless-ai.service
+      Wants=network-pre.target
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      ExecStart=/usr/bin/nft -f /etc/nftables-local-guard.nft
+      ExecStop=/usr/bin/nft delete table inet local_guard
+
+      [Install]
+      WantedBy=multi-user.target
+  register: guard_unit
+
+- name: Enable and start local-guard
+  become: true
+  ansible.builtin.systemd:
+    name: local-guard
+    enabled: true
+    state: "{{ 'restarted' if (guard_rules.changed or guard_unit.changed) else 'started' }}"
+    daemon_reload: true
 
 - name: Ensure ollama.service drop-in directory exists
   become: true
@@ -18,12 +74,16 @@
     state: directory
     mode: '0755'
 
-- name: Make Ollama listen on all interfaces (reachable from Docker)
+- name: Configure Ollama listen address (guarded by local-guard)
   become: true
   ansible.builtin.copy:
     dest: /etc/systemd/system/ollama.service.d/override.conf
     mode: '0644'
     content: |
+      [Unit]
+      Wants=local-guard.service
+      After=local-guard.service
+
       [Service]
       Environment="OLLAMA_HOST=0.0.0.0:11434"
   register: ollama_override
@@ -36,19 +96,18 @@
     content: |
       [Unit]
       Description=Paperless-AI extension
-      After=docker.service ollama.service
+      After=docker.service ollama.service local-guard.service
       Requires=docker.service
+      Wants=local-guard.service
 
       [Service]
       Type=exec
       ExecStartPre=-/usr/bin/docker rm -f paperless-ai
-      ExecStartPre=-/usr/bin/docker pull clusterzx/paperless-ai
+      ExecStartPre=-/usr/bin/docker pull {{ paperless_ai_image }}
       ExecStart=/usr/bin/docker run --rm --name paperless-ai \
-        --add-host=host.docker.internal:host-gateway \
-        --network bridge \
+        --network host \
         -v paperless-ai_data:/app/data \
-        -p 3000:3000 \
-        clusterzx/paperless-ai
+        {{ paperless_ai_image }}
       ExecStop=/usr/bin/docker stop paperless-ai
       Restart=always
       RestartSec=10
@@ -57,13 +116,18 @@
       WantedBy=multi-user.target
   register: paperless_ai_unit
 
-- name: Enable and start Ollama and paperless-ai
+- name: Enable and start Ollama
   become: true
   ansible.builtin.systemd:
-    name: "{{ item }}"
+    name: ollama
     enabled: true
-    state: "{{ 'restarted' if (ollama_override.changed or paperless_ai_unit.changed) else 'started' }}"
+    state: "{{ 'restarted' if ollama_override.changed else 'started' }}"
     daemon_reload: true
-  loop:
-    - ollama
-    - paperless-ai
+
+- name: Enable and start paperless-ai
+  become: true
+  ansible.builtin.systemd:
+    name: paperless-ai
+    enabled: true
+    state: "{{ 'restarted' if paperless_ai_unit.changed else 'started' }}"
+    daemon_reload: true

@@ -1,0 +1,8 @@
+---
+# Pin to a specific tag for reproducibility; "latest" re-pulls on every restart.
+paperless_ai_image: clusterzx/paperless-ai:latest
+
+# Ports reachable only from loopback and tailscale0 (paperless-ai, Ollama)
+paperless_ai_guarded_ports:
+  - 3000
+  - 11434
