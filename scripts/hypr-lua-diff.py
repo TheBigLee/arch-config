@@ -94,8 +94,8 @@ def multiset_diff(removed, added, a, b, lines):
 
 def diff(a: dict, b: dict) -> list:
     lines = []
-    ba = {k: norm_bind(v) for k, v in (a.get("binds") or {}).items()}
-    bb = {k: norm_bind(v) for k, v in (b.get("binds") or {}).items()}
+    ba = {k: [norm_bind(x) for x in v] for k, v in (a.get("binds") or {}).items()}
+    bb = {k: [norm_bind(x) for x in v] for k, v in (b.get("binds") or {}).items()}
     for k in sorted(ba.keys() - bb.keys()):
         lines.append(f"bind-removed {k}")
     for k in sorted(bb.keys() - ba.keys()):

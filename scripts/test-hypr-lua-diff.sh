@@ -8,20 +8,20 @@ fail=0
 wrap() { printf "test -e '/tmp/m' || { touch '/tmp/m' && sh -c 'while x; do if y; then break; fi; done; if z; then w; fi; %s' >>'/tmp/log' 2>&1 & }" "$1"; }
 
 cat > "$t/base.json" <<JSON
-{"binds": {"|SUPER + 1": {"action": {"effects": {"exec": [], "dispatch": [{"dsp": "focus", "args": [{"workspace": 1}]}], "config": []}}, "opts": {"description": "ws 1"}, "seq": 1},
-           "|SUPER + R": {"action": {"dsp": "exec_cmd", "args": ["rainbow.sh"]}, "opts": [], "seq": 2}},
+{"binds": {"|SUPER + 1": [{"action": {"effects": {"exec": [], "dispatch": [{"dsp": "focus", "args": [{"workspace": 1}]}], "config": []}}, "opts": {"description": "ws 1"}, "seq": 1}],
+           "|SUPER + R": [{"action": {"dsp": "exec_cmd", "args": ["rainbow.sh"]}, "opts": [], "seq": 2}]},
  "exec": ["$(wrap nm-applet)", "$(wrap rainbow.sh)"],
  "config": {"general": {"gaps_in": 4}}, "env": {"A": "1"}, "monitors": [], "shell": ["popen: ls /sys"]}
 JSON
 # Same behaviour written directly: dispatcher instead of closure, plain exec, different seq/shell.
 cat > "$t/same.json" <<JSON
-{"binds": {"|SUPER + 1": {"action": {"dsp": "focus", "args": [{"workspace": 1}]}, "opts": {"description": "ws 1"}, "seq": 7},
-           "|SUPER + R": {"action": {"dsp": "exec_cmd", "args": ["rainbow.sh"]}, "opts": {}, "seq": 8}},
+{"binds": {"|SUPER + 1": [{"action": {"dsp": "focus", "args": [{"workspace": 1}]}, "opts": {"description": "ws 1"}, "seq": 7}],
+           "|SUPER + R": [{"action": {"dsp": "exec_cmd", "args": ["rainbow.sh"]}, "opts": {}, "seq": 8}]},
  "exec": ["nm-applet", "rainbow.sh"],
  "config": {"general": {"gaps_in": 4}}, "env": {"A": "1"}, "monitors": [], "shell": []}
 JSON
 cat > "$t/changed.json" <<JSON
-{"binds": {"|SUPER + 1": {"action": {"dsp": "focus", "args": [{"workspace": 2}]}, "opts": {"description": "ws 1"}, "seq": 1}},
+{"binds": {"|SUPER + 1": [{"action": {"dsp": "focus", "args": [{"workspace": 2}]}, "opts": {"description": "ws 1"}, "seq": 1}]},
  "exec": ["nm-applet"],
  "config": {"general": {"gaps_in": 5}}, "env": {"A": "1"}, "monitors": [], "shell": []}
 JSON

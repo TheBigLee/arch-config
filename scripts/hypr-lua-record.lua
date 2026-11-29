@@ -5,7 +5,7 @@
 -- Runs the config with a stub `hl` API that records every call, then prints
 -- the merged result as deterministic JSON:
 --   config        hl.config() tables deep-merged in call order (last wins)
---   binds         "<submap>|<MODS> + <key>" -> {action, opts}; hl.unbind removes
+--   binds         "<submap>|<MODS> + <key>" -> list of {action, opts, seq}; hl.unbind removes
 --   env, curves, animations (by leaf), monitors (merged by output),
 --   window_rules / layer_rules / workspace_rules (in order),
 --   exec          commands run at load or from "hyprland.start" handlers,
@@ -104,7 +104,10 @@ function hl.bind(chord, action, opts, extra)
     key, action, opts = action, opts, extra
   end
   bind_seq = bind_seq + 1
-  state.binds[current_submap .. "|" .. normalise_chord(chord, key)] = { action = action, opts = opts or {}, seq = bind_seq }
+  -- Hyprland keeps every bind on a chord (e.g. two actions on ALT+Tab).
+  local k = current_submap .. "|" .. normalise_chord(chord, key)
+  state.binds[k] = state.binds[k] or {}
+  table.insert(state.binds[k], { action = action, opts = opts or {}, seq = bind_seq })
 end
 
 function hl.unbind(chord, key)
@@ -195,8 +198,9 @@ local bind_keys = {}
 for k in pairs(state.binds) do bind_keys[#bind_keys + 1] = k end
 table.sort(bind_keys)
 for _, k in ipairs(bind_keys) do
-  local b = state.binds[k]
-  if type(b.action) == "function" then b.action = capture_effects(b.action) end
+  for _, b in ipairs(state.binds[k]) do
+    if type(b.action) == "function" then b.action = capture_effects(b.action) end
+  end
 end
 
 -- monitors map -> list sorted by output
