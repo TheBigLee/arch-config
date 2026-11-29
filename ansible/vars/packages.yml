@@ -103,6 +103,120 @@ pacman_packages:
   - syncthing
   - thunderbird
 
+  # Base system (pacstrap / bootstrap)
+  - base
+  - linux
+  - linux-firmware
+  - lvm2
+  - efibootmgr
+  - sudo
+  - sbctl
+  - plymouth
+  - dosfstools
+  - pacman-contrib
+  - inetutils
+  - zsh-completions
+
+  # Desktop: Hyprland core
+  - hyprland
+  - uwsm
+  - sddm
+  - xdg-desktop-portal-hyprland
+  - hypridle
+  - hyprlock
+  - hyprpicker
+  - hyprsunset
+  - hyprpolkitagent
+
+  # Desktop: bar, notifications, launcher, wallpaper
+  - waybar
+  - quickshell
+  - swaync
+  - rofi
+  - awww
+  - nwg-displays
+  - nwg-look
+  - cava
+  - yad
+
+  # Desktop: theming
+  - qt5ct
+  - qt6ct
+  - kvantum
+
+  # Desktop: screenshots, clipboard, recording
+  - swappy
+  - cliphist
+  - wf-recorder
+  - grim
+  - slurp
+
+  # Desktop: audio, network, bluetooth
+  - pamixer
+  - pavucontrol
+  - hyprpwcenter
+  - network-manager-applet
+  - bluez
+  - bluez-utils
+  - blueman
+
+  # Desktop: file manager
+  - thunar
+  - thunar-archive-plugin
+  - thunar-volman
+  - tumbler
+  - ffmpegthumbnailer
+  - gvfs
+  - gvfs-mtp
+  - xarchiver
+
+  # Fonts (additional)
+  - ttf-nerd-fonts-symbols
+  - ttf-nerd-fonts-symbols-mono
+  - otf-font-awesome
+  - ttf-firacode-nerd
+  - ttf-fira-code
+  - ttf-fira-mono
+  - ttf-fira-sans
+  - ttf-cascadia-code-nerd
+  - ttf-cascadia-mono-nerd
+  - ttf-iosevka-nerd
+  - ttf-iosevkaterm-nerd
+  - ttf-fantasque-nerd
+  - adobe-source-code-pro-fonts
+
+  # Tools and apps
+  - jujutsu
+  - lazyjj
+  - mercurial
+  - just
+  - uv
+  - kind
+  - talosctl
+  - hcloud
+  - podman
+  - fuse-overlayfs
+  - restic
+  - s3cmd
+  - zed
+  - lsd
+  - fastfetch
+  - bind
+  - mtr
+  - whois
+  - socat
+  - ddcutil
+  - gnome-system-monitor
+  - qalculate-gtk
+  - imagemagick
+  - gimp
+  - libreoffice-fresh
+  - vlc
+  - loupe
+  - cups
+  - nss-mdns
+  - tk  # git citool / gitk
+
 aur_packages:
   - 1password
   - 1password-cli
@@ -116,12 +230,35 @@ aur_packages:
   - zen-browser-bin
   - zoom
 
+  # Base system (pacstrap / bootstrap)
+  - paru
+
+  # Desktop: Hyprland core
+  - hyprmod
+
+  # Desktop: bar, notifications, launcher, wallpaper
+  - waybar-weather
+  - wlogout
+  - wallust
+
+  # Fonts (additional)
+  - ttf-victor-mono
+
+  # Tools and apps
+  - kharon
+  - ksd
+  - devpod-community-bin
+  - spotify
+
 systemd_services_enable:
   - NetworkManager
   - sshd
   - tailscaled
   - docker
   - languagetool
+  - sddm
+  - cups
+  - avahi-daemon
 
 systemd_services_disable: []
 
