@@ -18,7 +18,9 @@ def check(cond, msg):
 b = s.get("binds", {})
 check(len(b) >= 150, f"binds recorded ({len(b)})")
 check(len(b.get("|ALT + Tab", [])) == 2, "both ALT + Tab binds kept (same chord, two actions)")
-check(sum(len(v) for v in b.values()) == 203, f"bind count matches hyprctl (203): {sum(len(v) for v in b.values())}")
+import subprocess
+live = len(json.loads(subprocess.run(["hyprctl", "-j", "binds"], capture_output=True, text=True).stdout))
+check(sum(len(v) for v in b.values()) == live, f"bind count matches hyprctl ({live}): {sum(len(v) for v in b.values())}")
 check("|SUPER + A" in b and "OverviewToggle.sh" in json.dumps(b["|SUPER + A"]), "SUPER + A runs OverviewToggle.sh")
 check(s.get("config", {}).get("dwindle", {}).get("smart_split") is True, "dwindle.smart_split = true")
 check(any("blueman-applet" in c for c in s.get("exec", [])), "blueman-applet in startup")
