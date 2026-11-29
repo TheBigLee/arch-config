@@ -38,4 +38,12 @@ fi
 if grep -q 'rainbow' "$t/o3"; then echo "FAIL: allowed entries still reported"; fail=1; else echo "PASS: allow file honoured"; fi
 "$here/hypr-lua-diff.py" "$t/base.json" "$t/same.json" --allow "$t/allow" > "$t/o4"
 grep -q 'allowed-but-present bind-removed |SUPER + R' "$t/o4" && echo "PASS: stale allow reported" || { echo "FAIL: stale allow not reported"; cat "$t/o4"; fail=1; }
+# Scripts moved from hypr/UserScripts/ to hypr/scripts/ compare equal.
+cat > "$t/us1.json" <<JSON
+{"binds": {"|SUPER + M": [{"action": {"dsp": "exec_cmd", "args": ["\$HOME/.config/hypr/UserScripts/RofiBeats.sh"]}, "opts": {}, "seq": 1}]}}
+JSON
+cat > "$t/us2.json" <<JSON
+{"binds": {"|SUPER + M": [{"action": {"dsp": "exec_cmd", "args": ["\$HOME/.config/hypr/scripts/RofiBeats.sh"]}, "opts": {}, "seq": 1}]}}
+JSON
+"$here/hypr-lua-diff.py" "$t/us1.json" "$t/us2.json" > "$t/o5" && echo "PASS: UserScripts/ -> scripts/ move is equal" || { echo "FAIL: script move reported:"; cat "$t/o5"; fail=1; }
 exit $fail

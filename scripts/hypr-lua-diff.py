@@ -10,6 +10,7 @@ Normalisation (forms that behave the same compare equal):
   - a function bind whose only effect is one exec    == exec_cmd(<cmd>)
   - startup commands compare by their inner command (KooL's run-once/socket-wait
     wrapper is stripped), as a sorted multiset
+  - paths under hypr/UserScripts/ compare equal to hypr/scripts/ (merged dirs)
   - bind `seq`, `shell` probes (popen) and empty-opts encodings are ignored;
     `execute:` shell commands are compared
 
@@ -51,9 +52,20 @@ def norm_action(a):
     return a
 
 
+def moved_scripts(x):
+    """hypr/UserScripts/ was merged into hypr/scripts/: compare paths as moved."""
+    if isinstance(x, str):
+        return x.replace("/.config/hypr/UserScripts/", "/.config/hypr/scripts/")
+    if isinstance(x, list):
+        return [moved_scripts(v) for v in x]
+    if isinstance(x, dict):
+        return {k: moved_scripts(v) for k, v in x.items()}
+    return x
+
+
 def norm_bind(b):
     opts = b.get("opts") or {}
-    return {"action": norm_action(b.get("action")), "opts": opts if opts != [] else {}}
+    return moved_scripts({"action": norm_action(b.get("action")), "opts": opts if opts != [] else {}})
 
 
 def j(x) -> str:
@@ -105,8 +117,8 @@ def diff(a: dict, b: dict) -> list:
             lines.append(f"bind-changed {k}: {j(ba[k])} -> {j(bb[k])}")
 
     multiset_diff("exec-removed", "exec-added",
-                  [inner_cmd(c) for c in a.get("exec") or []],
-                  [inner_cmd(c) for c in b.get("exec") or []], lines)
+                  [moved_scripts(inner_cmd(c)) for c in a.get("exec") or []],
+                  [moved_scripts(inner_cmd(c)) for c in b.get("exec") or []], lines)
 
     fa, fb = flatten("", a.get("config") or {}, {}), flatten("", b.get("config") or {}, {})
     keyed_diff("config", fa, fb, lines)
