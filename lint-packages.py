@@ -33,6 +33,10 @@ def installed_pacman():
     out = subprocess.run(["pacman", "-Qqe"], capture_output=True, text=True)
     return set(out.stdout.splitlines())
 
+def installed_all():
+    out = subprocess.run(["pacman", "-Qq"], capture_output=True, text=True)
+    return set(out.stdout.splitlines())
+
 def installed_aur():
     out = subprocess.run(["pacman", "-Qqm"], capture_output=True, text=True)
     return set(out.stdout.splitlines())
@@ -49,14 +53,15 @@ def main():
 
     inst_pacman = installed_pacman()
     inst_aur    = installed_aur()
+    inst_all    = installed_all()   # includes dependencies
 
     # AUR packages show up in both -Qqe and -Qqm; remove them from pacman set
     inst_pacman -= inst_aur
 
     untracked_pacman = inst_pacman - tracked_pacman
     untracked_aur    = inst_aur    - tracked_aur
-    missing_pacman   = tracked_pacman - inst_pacman - inst_aur
-    missing_aur      = tracked_aur - inst_aur
+    missing_pacman   = tracked_pacman - inst_all
+    missing_aur      = tracked_aur - inst_all
 
     ok = True
 

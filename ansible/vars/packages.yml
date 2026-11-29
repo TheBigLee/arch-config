@@ -25,6 +25,9 @@ pacman_packages:
   - gopls
   - bash-language-server
   - marksman
+  - vscode-json-languageserver
+  - yaml-language-server
+  - yamlfmt
 
   # CLI tools
   - fzf
@@ -45,6 +48,13 @@ pacman_packages:
   - zoxide
   - zellij
   - tree-sitter-cli
+
+  # Audio
+  - pipewire
+  - pipewire-alsa
+  - pipewire-pulse
+  - pipewire-jack
+  - wireplumber
 
   # Networking
   - net-tools
@@ -83,6 +93,8 @@ pacman_packages:
   - chezmoi
   - github-cli
   - kitty
+  - languagetool
+  - opencode
   - obsidian
   - ollama
   - pwgen
@@ -95,13 +107,8 @@ aur_packages:
   - 1password
   - 1password-cli
   - claude-code
-  - languagetool
-  - opencode
   - openshift-client-bin
   - jsonnet-language-server
-  - vscode-json-languageserver
-  - yaml-language-server
-  - yamlfmt
   - ferdium-bin
   - jai
   - kubecolor
@@ -117,6 +124,12 @@ systemd_services_enable:
   - languagetool
 
 systemd_services_disable: []
+
+# Enabled with `systemctl --user`
+systemd_user_services_enable:
+  - pipewire
+  - pipewire-pulse
+  - wireplumber
 
 locale: en_US.UTF-8
 keyboard_layout: ch

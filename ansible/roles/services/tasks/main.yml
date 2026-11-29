@@ -18,3 +18,11 @@
     state: stopped
   loop: "{{ systemd_services_disable }}"
   when: systemd_services_disable | length > 0
+
+- name: Enable and start systemd user services
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+    scope: user
+  loop: "{{ systemd_user_services_enable | default([]) }}"

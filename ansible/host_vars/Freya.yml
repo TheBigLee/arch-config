@@ -5,6 +5,7 @@ hostname: Freya
 timezone: Europe/Zurich
 
 extra_pacman_packages:
+  - intel-ucode          # CPU microcode (loaded by mkinitcpio microcode hook)
   - tlp                  # Power management
   - tlp-rdw              # Radio device wizard (auto WiFi/BT on dock)
   - acpi                 # Battery status
@@ -16,9 +17,9 @@ extra_pacman_packages:
   - mesa
   - lib32-mesa
   - sof-firmware             # Audio firmware for ThinkPad X1
+  - throttled                # Fix Intel CPU throttling on ThinkPad
 
-extra_aur_packages:
-  - throttled            # Fix Intel CPU throttling on ThinkPad
+extra_aur_packages: []
 
 extra_services_enable:
   - tlp.service          # Power management daemon
