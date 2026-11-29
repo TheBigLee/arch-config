@@ -75,6 +75,16 @@ def layers(d: Path) -> list:
     return sorted(out)
 
 
+def unordered(x):
+    # Hyprland lists animations and curves in no fixed order (it changes
+    # after a restart): compare lists as sorted sets.
+    if isinstance(x, list):
+        return sorted((unordered(i) for i in x), key=lambda v: json.dumps(v, sort_keys=True))
+    if isinstance(x, dict):
+        return {k: unordered(v) for k, v in x.items()}
+    return x
+
+
 def diff(base: Path, cur: Path) -> list:
     lines = []
     b, c = binds(base), binds(cur)
@@ -100,7 +110,10 @@ def diff(base: Path, cur: Path) -> list:
     if bl != cl:
         lines.append(f"layers: {sorted(set(bl) - set(cl))} -> {sorted(set(cl) - set(bl))}")
 
-    for name in ("workspacerules.json", "animations.json", "gsettings.txt", "kvantum.txt", "fonts.txt"):
+    if unordered(load_json(base, "animations.json")) != unordered(load_json(cur, "animations.json")):
+        lines.append("file animations.json differs")
+
+    for name in ("workspacerules.json", "gsettings.txt", "kvantum.txt", "fonts.txt"):
         bp, cp = base / name, cur / name
         if (bp.read_bytes() if bp.exists() else None) != (cp.read_bytes() if cp.exists() else None):
             lines.append(f"file {name} differs")

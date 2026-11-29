@@ -36,4 +36,13 @@ cp "$tmp/a/"* "$tmp/f1/"; cp "$tmp/a/"* "$tmp/f2/"
 echo '[{"modmask":64,"key":"1","submap":"","dispatcher":"function: 0x1","arg":"","description":"workspace 1"}]' > "$tmp/f1/binds.json"
 echo '[{"modmask":64,"key":"1","submap":"","dispatcher":"HL.Dispatcher(focus)","arg":"5","description":"workspace 1"}]' > "$tmp/f2/binds.json"
 "$here/hypr-state-diff.py" "$tmp/f1" "$tmp/f2" >"$tmp/out5" && echo "PASS: function == HL.Dispatcher bind" || { echo "FAIL: function vs dispatcher reported:"; cat "$tmp/out5"; fail=1; }
+
+# Hyprland lists curves in a different order after a restart: same set, no difference.
+mkdir -p "$tmp/o1" "$tmp/o2"
+cp "$tmp/a/"* "$tmp/o1/"; cp "$tmp/a/"* "$tmp/o2/"
+echo '[[{"name":"a","speed":1}],[{"name":"x","X0":0},{"name":"y","X0":1}]]' > "$tmp/o1/animations.json"
+echo '[[{"name":"a","speed":1}],[{"name":"y","X0":1},{"name":"x","X0":0}]]' > "$tmp/o2/animations.json"
+"$here/hypr-state-diff.py" "$tmp/o1" "$tmp/o2" >"$tmp/out6" && echo "PASS: reordered curves match" || { echo "FAIL: reordered curves reported:"; cat "$tmp/out6"; fail=1; }
+echo '[[{"name":"a","speed":1}],[{"name":"y","X0":2},{"name":"x","X0":0}]]' > "$tmp/o2/animations.json"
+"$here/hypr-state-diff.py" "$tmp/o1" "$tmp/o2" >"$tmp/out7" && { echo "FAIL: changed curve not detected"; fail=1; } || echo "PASS: changed curve detected"
 exit $fail
