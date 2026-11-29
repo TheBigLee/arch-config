@@ -1,0 +1,13 @@
+---
+# SDDM login theme (installed from git, pinned)
+sddm_theme_repo: https://github.com/LinuxBeginnings/simple-sddm-2.git
+sddm_theme_version: b26240ab69d1e3e7cafeca217983960cb92b991f
+
+# org.gnome.desktop.interface values, in `gsettings get` format
+desktop_gsettings:
+  gtk-theme: "'Flat-Remix-GTK-Blue-Dark'"
+  icon-theme: "'Flat-Remix-Blue-Dark'"
+  cursor-theme: "'Bibata-Modern-Ice'"
+  cursor-size: "24"
+  color-scheme: "'prefer-dark'"
+  font-name: "'Adwaita Sans 11'"

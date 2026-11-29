@@ -50,6 +50,7 @@ def main():
 
     tracked_pacman = set(base.get("pacman_packages", []) + host.get("extra_pacman_packages", []))
     tracked_aur    = set(base.get("aur_packages", [])    + host.get("extra_aur_packages", []))
+    tracked_aur   |= {p["name"] for p in base.get("pkgbuild_packages", [])}
 
     inst_pacman = installed_pacman()
     inst_aur    = installed_aur()

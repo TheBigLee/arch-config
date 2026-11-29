@@ -1,0 +1,80 @@
+---
+# Role: desktop
+# System-level parts of the Hyprland desktop. Dotfiles come from chezmoi;
+# theme, icon, cursor and Kvantum packages are in vars/packages.yml.
+
+- name: Add user to input group
+  become: true
+  ansible.builtin.user:
+    name: "{{ ansible_facts['user_id'] }}"
+    groups: input
+    append: true
+
+- name: Install SDDM theme simple_sddm_2
+  become: true
+  ansible.builtin.git:
+    repo: "{{ sddm_theme_repo }}"
+    dest: /usr/share/sddm/themes/simple_sddm_2
+    version: "{{ sddm_theme_version }}"
+
+# The greeter runs this QML at the login screen: it must not be user-writable.
+# (The installer left it owned by the user; git does not fix ownership.)
+- name: Make SDDM theme root-owned
+  become: true
+  ansible.builtin.file:
+    path: /usr/share/sddm/themes/simple_sddm_2
+    owner: root
+    group: root
+    recurse: true
+
+# No package owns /etc/sddm.conf.d: create it, or the copy fails on a fresh install.
+- name: Create /etc/sddm.conf.d
+  become: true
+  ansible.builtin.file:
+    path: /etc/sddm.conf.d
+    state: directory
+    mode: '0755'
+
+- name: Configure SDDM theme
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/sddm.conf.d/10-theme.conf
+    mode: '0644'
+    content: |
+      [Theme]
+      Current=simple_sddm_2
+
+      [General]
+      InputMethod=qtvirtualkeyboard
+
+# The Arch-Hyprland installer wrote these keys to /etc/sddm.conf. Remove the
+# file only if it holds nothing else, so hand-made settings are never lost.
+- name: Read /etc/sddm.conf
+  become: true
+  ansible.builtin.slurp:
+    src: /etc/sddm.conf
+  register: sddm_conf
+  failed_when: false
+
+- name: Remove installer-written /etc/sddm.conf
+  become: true
+  ansible.builtin.file:
+    path: /etc/sddm.conf
+    state: absent
+  when:
+    - sddm_conf.content is defined
+    - >-
+      (sddm_conf.content | b64decode).split('\n') | map('trim') | reject('equalto', '') | list
+      == ['[Theme]', 'Current=simple_sddm_2', '[General]', 'InputMethod=qtvirtualkeyboard']
+
+- name: Set GTK, icon, cursor and font settings
+  ansible.builtin.shell: |
+    if [ "$(gsettings get org.gnome.desktop.interface {{ item.key }})" != {{ item.value | quote }} ]; then
+      gsettings set org.gnome.desktop.interface {{ item.key }} {{ item.value | quote }}
+      echo changed
+    fi
+  loop: "{{ desktop_gsettings | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  register: desktop_gsettings_result
+  changed_when: "'changed' in desktop_gsettings_result.stdout"

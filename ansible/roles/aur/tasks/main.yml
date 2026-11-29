@@ -13,6 +13,7 @@
 # to answer that prompt, so grant passwordless pacman only for this step.
 - name: Install AUR packages
   vars:
+    pkgbuild_dir: "{{ ansible_facts['env']['HOME'] }}/.cache/arch-config/pkgbuilds"
     all_aur_packages: "{{ aur_packages + (extra_aur_packages | default([])) }}"
   when: all_aur_packages | length > 0
   block:
@@ -29,6 +30,34 @@
         argv: "{{ ['paru', '-S', '--needed', '--noconfirm'] + all_aur_packages }}"
       register: paru_result
       changed_when: "'installing' in paru_result.stdout | lower"
+
+    - name: Clone PKGBUILD repos
+      ansible.builtin.git:
+        repo: "{{ item.repo }}"
+        dest: "{{ pkgbuild_dir }}/{{ item.name }}"
+        version: "{{ item.version | default('HEAD') }}"
+      loop: "{{ pkgbuild_packages | default([]) }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    # Builds only when the installed version differs from the PKGBUILD's.
+    - name: Build and install PKGBUILD packages
+      ansible.builtin.shell: |
+        set -euo pipefail
+        cd {{ (pkgbuild_dir + '/' + item.name) | quote }}
+        want="$(makepkg --printsrcinfo | awk -F' = ' '/^\tpkgver/ {v=$2} /^\tpkgrel/ {r=$2} END {print v "-" r}')"
+        have="$(pacman -Q {{ item.name | quote }} 2>/dev/null | awk '{print $2}' || true)"
+        if [ "$have" != "$want" ]; then
+          makepkg -si --noconfirm --needed --cleanbuild
+          echo "installed {{ item.name }} $want (was ${have:-none})"
+        fi
+      args:
+        executable: /bin/bash
+      loop: "{{ pkgbuild_packages | default([]) }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: pkgbuild_result
+      changed_when: "'installed' in pkgbuild_result.stdout"
 
   always:
     - name: Remove temporary pacman sudo rule

@@ -22,7 +22,7 @@ require_non_root() {
 
 install_base_deps() {
     info "Installing base dependencies..."
-    sudo pacman -Sy --needed --noconfirm git base-devel ansible
+    sudo pacman -Syu --needed --noconfirm git base-devel ansible
 }
 
 install_paru() {
@@ -63,29 +63,6 @@ run_ansible() {
     ansible-playbook -i inventory setup.yml --limit "$(cat /etc/hostname)" --ask-become-pass
 }
 
-run_hyprland_installer() {
-    local hypr_dir="$HOME/Arch-Hyprland"
-    local preset="$hypr_dir/preset.conf"
-
-    if [[ ! -d "$hypr_dir" ]]; then
-        warn "Arch-Hyprland not found at $hypr_dir — Ansible hyprland role may have failed."
-        return 1
-    fi
-
-    echo
-    info "=== Arch-Hyprland interactive installer ==="
-    info "Preset written to: $preset"
-    info "The installer uses whiptail dialogs. When the options checklist appears,"
-    info "check the boxes that match the ON/OFF values in $preset"
-    echo
-    warn "Make sure you have run a full system update and rebooted before this step."
-    echo
-    read -rp "Press ENTER to launch the Arch-Hyprland installer, or Ctrl+C to skip..."
-
-    cd "$hypr_dir"
-    bash install.sh --preset preset.conf
-}
-
 main() {
     require_non_root
 
@@ -98,7 +75,6 @@ main() {
     install_chezmoi
     clone_config
     run_ansible   # includes the chezmoi role (init --apply)
-    run_hyprland_installer
 
     echo
     info "=== Bootstrap complete! ==="

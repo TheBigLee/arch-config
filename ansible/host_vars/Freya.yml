@@ -24,8 +24,3 @@ extra_aur_packages: []
 extra_services_enable:
   - tlp.service          # Power management daemon
   - bluetooth.service
-
-hyprland_option_overrides:
-  bluetooth: "ON"
-  nvidia: "OFF"
-  nouveau: "OFF"
