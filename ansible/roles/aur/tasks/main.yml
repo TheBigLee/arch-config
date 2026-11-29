@@ -9,11 +9,30 @@
   changed_when: false
   failed_when: paru_check.rc != 0
 
-- name: Install AUR packages via paru
+# paru runs as the user and calls sudo for pacman itself. Ansible has no TTY
+# to answer that prompt, so grant passwordless pacman only for this step.
+- name: Install AUR packages
   vars:
     all_aur_packages: "{{ aur_packages + (extra_aur_packages | default([])) }}"
   when: all_aur_packages | length > 0
-  ansible.builtin.command:
-    argv: "{{ ['paru', '-S', '--needed', '--noconfirm'] + all_aur_packages }}"
-  register: paru_result
-  changed_when: "'installing' in paru_result.stdout | lower"
+  block:
+    - name: Temporarily allow passwordless pacman for AUR installs
+      become: true
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/99-ansible-aur
+        content: "{{ ansible_facts['user_id'] }} ALL=(root) NOPASSWD: /usr/bin/pacman\n"
+        mode: '0440'
+        validate: /usr/bin/visudo -cf %s
+
+    - name: Install AUR packages via paru
+      ansible.builtin.command:
+        argv: "{{ ['paru', '-S', '--needed', '--noconfirm'] + all_aur_packages }}"
+      register: paru_result
+      changed_when: "'installing' in paru_result.stdout | lower"
+
+  always:
+    - name: Remove temporary pacman sudo rule
+      become: true
+      ansible.builtin.file:
+        path: /etc/sudoers.d/99-ansible-aur
+        state: absent

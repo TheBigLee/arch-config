@@ -44,6 +44,30 @@
   ansible.builtin.command: locale-gen
   changed_when: false
 
+# Password-protected sudo for wheel. Ordering matters: the sudoers.d rule
+# must exist before the NOPASSWD line from older pre-install.sh is disabled.
+- name: Allow wheel group to use sudo (with password)
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/10-wheel
+    content: "%wheel ALL=(ALL:ALL) ALL\n"
+    mode: '0440'
+    validate: /usr/bin/visudo -cf %s
+
+- name: Disable passwordless sudo for wheel group
+  become: true
+  ansible.builtin.lineinfile:
+    path: /etc/sudoers
+    regexp: '^%wheel ALL=\(ALL:ALL\) NOPASSWD: ALL'
+    line: '# %wheel ALL=(ALL:ALL) NOPASSWD: ALL'
+    validate: /usr/bin/visudo -cf %s
+
+- name: Remove legacy pkglist pacman hook
+  become: true
+  ansible.builtin.file:
+    path: /etc/pacman.d/hooks/pkglist.hook
+    state: absent
+
 - name: Set default shell to zsh for current user
   become: true
   ansible.builtin.user:

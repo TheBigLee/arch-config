@@ -49,6 +49,8 @@ LUKS_MAPPER="${LUKS_MAPPER:-cryptlvm}"
 # LVM volume group and root logical volume names
 LVM_VG="${LVM_VG:-vg0}"
 LVM_ROOT_LV="${LVM_ROOT_LV:-root}"
+# Optional swap LV — skipped if /dev/<LVM_VG>/<LVM_SWAP_LV> does not exist
+LVM_SWAP_LV="${LVM_SWAP_LV:-swap}"
 
 # System configuration
 HOSTNAME="${HOSTNAME:-Thor}"
@@ -120,9 +122,13 @@ pacstrap -K /mnt \
     zsh \
     plymouth
 
-info "Setting up swap..."
-mkswap /dev/mapper/vg0-swap
-swapon /dev/mapper/vg0-swap
+if [[ -b "/dev/$LVM_VG/$LVM_SWAP_LV" ]]; then
+    info "Setting up swap on /dev/$LVM_VG/$LVM_SWAP_LV..."
+    mkswap "/dev/$LVM_VG/$LVM_SWAP_LV"
+    swapon "/dev/$LVM_VG/$LVM_SWAP_LV"
+else
+    warn "No swap LV at /dev/$LVM_VG/$LVM_SWAP_LV — continuing without swap."
+fi
 
 info "Generating fstab..."
 genfstab -U /mnt >> /mnt/etc/fstab
@@ -250,8 +256,10 @@ EOF
 # User (password set interactively outside chroot)
 useradd -mG wheel,audio,video,storage,optical,input -s /usr/bin/zsh "$USERNAME"
 
-# Passwordless sudo for wheel group
-sed -i 's/^# %wheel ALL=(ALL:ALL) NOPASSWD: ALL/%wheel ALL=(ALL:ALL) NOPASSWD: ALL/' /etc/sudoers
+# sudo for wheel group (password required)
+echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/10-wheel
+chmod 0440 /etc/sudoers.d/10-wheel
+visudo -cf /etc/sudoers.d/10-wheel
 
 # Services
 systemctl enable NetworkManager
