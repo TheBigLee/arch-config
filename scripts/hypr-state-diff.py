@@ -37,8 +37,10 @@ def load_json(d: Path, name: str):
 
 
 def dispatcher_kind(disp: str) -> str:
-    # Lua closures print as "function: 0x..."; the address changes every load.
-    return "function" if disp.startswith("function:") else disp
+    # Lua binds print as "function: 0x..." or "HL.Dispatcher(<name>)" and never
+    # show their command, so both are just "lua" here; hypr-lua-diff.py compares
+    # what they actually do.
+    return "lua" if disp.startswith(("function:", "HL.Dispatcher(")) else disp
 
 
 def normalise_arg(b: dict) -> str:

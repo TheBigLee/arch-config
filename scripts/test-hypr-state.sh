@@ -29,4 +29,11 @@ if "$here/hypr-state-diff.py" "$tmp/a" "$tmp/b" --allow "$tmp/allow" >"$tmp/out4
 elif grep -q 'allowed-but-present' "$tmp/out4"; then echo "PASS: stale allow entry reported"
 else echo "FAIL: unexpected output:"; cat "$tmp/out4"; fail=1; fi
 
+# A Lua function bind and a direct dispatcher bind with the same description
+# are both Lua binds: hyprctl can't show either command (hypr-lua-diff.py checks those).
+mkdir -p "$tmp/f1" "$tmp/f2"
+cp "$tmp/a/"* "$tmp/f1/"; cp "$tmp/a/"* "$tmp/f2/"
+echo '[{"modmask":64,"key":"1","submap":"","dispatcher":"function: 0x1","arg":"","description":"workspace 1"}]' > "$tmp/f1/binds.json"
+echo '[{"modmask":64,"key":"1","submap":"","dispatcher":"HL.Dispatcher(focus)","arg":"5","description":"workspace 1"}]' > "$tmp/f2/binds.json"
+"$here/hypr-state-diff.py" "$tmp/f1" "$tmp/f2" >"$tmp/out5" && echo "PASS: function == HL.Dispatcher bind" || { echo "FAIL: function vs dispatcher reported:"; cat "$tmp/out5"; fail=1; }
 exit $fail
