@@ -235,23 +235,10 @@ efibootmgr --create \
     --loader 'EFI\Linux\arch-linux-fallback.efi' \
     --unicode
 
-# Pacman hook: regenerate UKI when the kernel is updated.
-# sbctl (run via Ansible post-boot) will also re-sign on each mkinitcpio run
-# via its own hook once keys are enrolled.
-mkdir -p /etc/pacman.d/hooks
-cat > /etc/pacman.d/hooks/90-mkinitcpio-install.hook << 'EOF'
-[Trigger]
-Operation = Install
-Operation = Upgrade
-Type = Package
-Target = linux
-Target = linux-headers
-
-[Action]
-Description = Updating Unified Kernel Image
-When = PostTransaction
-Exec = /usr/bin/mkinitcpio -P
-EOF
+# UKI rebuilds on kernel/firmware/microcode/module updates are handled by
+# mkinitcpio's own pacman hook (/usr/share/libalpm/hooks/90-mkinitcpio-install.hook).
+# Do NOT create a hook with the same name in /etc/pacman.d/hooks — it would
+# shadow the packaged one. sbctl's mkinitcpio post hook signs the result.
 
 # User (password set interactively outside chroot)
 useradd -mG wheel,audio,video,storage,optical,input -s /usr/bin/zsh "$USERNAME"
