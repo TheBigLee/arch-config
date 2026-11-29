@@ -56,10 +56,12 @@ def main():
     inst_all    = installed_all()   # includes dependencies
 
     # AUR packages show up in both -Qqe and -Qqm; remove them from pacman set
+    installed_explicit = set(inst_pacman)
     inst_pacman -= inst_aur
 
     untracked_pacman = inst_pacman - tracked_pacman
-    untracked_aur    = inst_aur    - tracked_aur
+    # -Qqm also lists AUR packages installed as dependencies; only explicit ones count
+    untracked_aur    = (inst_aur & installed_explicit) - tracked_aur
     missing_pacman   = tracked_pacman - inst_all
     missing_aur      = tracked_aur - inst_all
 
