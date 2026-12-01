@@ -14,6 +14,7 @@ from collections.abc import Callable
 
 from pyinfra import host
 from pyinfra.api import operation
+from pyinfra.api.exceptions import OperationError
 from pyinfra.facts.pacman import PacmanPackages
 from pyinfra.facts.server import Command, Locales
 
@@ -134,7 +135,7 @@ def unsigned_ukis(verify_output: str) -> list[str]:
 
 def assert_multilib(repo_list: str) -> None:
     if "multilib" not in repo_list.split():
-        raise RuntimeError("multilib repository is not enabled in /etc/pacman.conf")
+        raise OperationError("multilib repository is not enabled in /etc/pacman.conf")
 
 
 # ---------------------------------------------------------- fact helpers
@@ -175,7 +176,7 @@ def multilib_enabled():
 def command_available(command: str, hint: str):
     """Fail with ``hint`` unless ``command`` is on PATH. Never a change."""
     if not _run(f"command -v {shlex.quote(command)} || true"):
-        raise RuntimeError(f"{command} is not installed ({hint})")
+        raise OperationError(f"{command} is not installed ({hint})")
     host.noop(f"{command} is available")
     yield from ()
 
@@ -204,7 +205,7 @@ def edit_file(path: str, transform: Callable[[str], str], validate: str | None =
     """Rewrite ``path`` as ``transform(old)``, keeping its mode and owner."""
     old = _read(path)
     if old is None:
-        raise RuntimeError(f"{path} does not exist")
+        raise OperationError(f"{path} does not exist")
     new = transform(old)
     if new == old:
         host.noop(f"{path} is up to date")

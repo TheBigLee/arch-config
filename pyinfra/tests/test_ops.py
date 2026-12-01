@@ -5,6 +5,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from pyinfra.api.exceptions import OperationError
 
 from lib.ops import (
     aur_script,
@@ -172,6 +173,6 @@ def test_assert_multilib():
 
     assert_multilib("core\nextra\nmultilib\n")
     with pytest.raises(
-        RuntimeError, match=r"multilib repository is not enabled in /etc/pacman.conf"
+        OperationError, match=r"multilib repository is not enabled in /etc/pacman.conf"
     ):
         assert_multilib("core\nextra\nmultilib-testing\n")
