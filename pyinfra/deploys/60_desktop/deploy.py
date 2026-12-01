@@ -49,6 +49,16 @@ absent_if(
     predicate=is_installer_sddm_conf,
     **root,
 )
+# NVIDIA DRM kernel modesetting and framebuffer for Wayland. No package owns
+# this file (the old installer wrote it); hosts set nvidia_drm_options.
+if d.get("nvidia_drm_options"):
+    validated_file(
+        name="Configure nvidia_drm module options",
+        path="/etc/modprobe.d/nvidia.conf",
+        content=f"options nvidia_drm {d.nvidia_drm_options}\n",
+        mode="0644",
+        **root,
+    )
 for key, value in d.desktop_gsettings.items():
     gsetting(
         name=f"Set org.gnome.desktop.interface {key}",
