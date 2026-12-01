@@ -70,8 +70,25 @@ run_ansible() {
     ansible-playbook -i inventory setup.yml --limit "$(cat /etc/hostname)" "${become_args[@]}"
 }
 
+# pyinfra port of the same setup (pyinfra/), pinned with uv. Experimental:
+# CI uses it; PROVISIONER=ansible (the default) stays the tool for real hosts.
+run_pyinfra() {
+    info "Running pyinfra deploy for host: $(cat /etc/hostname)..."
+    sudo pacman -S --needed --noconfirm uv
+    cd "$CONFIG_DIR/pyinfra"
+    local sudo_args=()
+    # Same check as run_ansible: ask for the sudo password unless sudo needs none.
+    sudo -kn true 2>/dev/null || sudo_args=(--use-sudo-password)
+    uv run pyinfra -y inventory.py run.py "${sudo_args[@]}"
+}
+
 main() {
     require_non_root
+    local provisioner="${PROVISIONER:-ansible}"
+    case "$provisioner" in
+        ansible | pyinfra) ;;
+        *) error "Unknown PROVISIONER: $provisioner (use ansible or pyinfra)" ;;
+    esac
 
     info "=== Arch Linux reproducible setup bootstrap ==="
     info "Config repo:  $CONFIG_REPO"
@@ -81,7 +98,8 @@ main() {
     install_paru
     install_chezmoi
     clone_config
-    run_ansible   # includes the chezmoi role (init --apply)
+    # Both include chezmoi (init --apply).
+    if [[ "$provisioner" == pyinfra ]]; then run_pyinfra; else run_ansible; fi
 
     echo
     info "=== Bootstrap complete! ==="
