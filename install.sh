@@ -59,6 +59,7 @@ clone_config() {
     fi
 }
 
+# The previous provisioner, kept as a fallback: PROVISIONER=ansible.
 run_ansible() {
     info "Running Ansible playbook for host: $(cat /etc/hostname)..."
     cd "$CONFIG_DIR/ansible"
@@ -70,8 +71,7 @@ run_ansible() {
     ansible-playbook -i inventory setup.yml --limit "$(cat /etc/hostname)" "${become_args[@]}"
 }
 
-# pyinfra port of the same setup (pyinfra/), pinned with uv. Experimental:
-# CI uses it; PROVISIONER=ansible (the default) stays the tool for real hosts.
+# The default provisioner (pyinfra/), pinned with uv. CI tests this path.
 run_pyinfra() {
     info "Running pyinfra deploy for host: $(cat /etc/hostname)..."
     sudo pacman -S --needed --noconfirm uv
@@ -84,10 +84,10 @@ run_pyinfra() {
 
 main() {
     require_non_root
-    local provisioner="${PROVISIONER:-ansible}"
+    local provisioner="${PROVISIONER:-pyinfra}"
     case "$provisioner" in
         ansible | pyinfra) ;;
-        *) error "Unknown PROVISIONER: $provisioner (use ansible or pyinfra)" ;;
+        *) error "Unknown PROVISIONER: $provisioner (use pyinfra or ansible)" ;;
     esac
 
     info "=== Arch Linux reproducible setup bootstrap ==="
@@ -99,7 +99,7 @@ main() {
     install_chezmoi
     clone_config
     # Both include chezmoi (init --apply).
-    if [[ "$provisioner" == pyinfra ]]; then run_pyinfra; else run_ansible; fi
+    if [[ "$provisioner" == ansible ]]; then run_ansible; else run_pyinfra; fi
 
     echo
     info "=== Bootstrap complete! ==="

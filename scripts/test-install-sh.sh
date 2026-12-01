@@ -71,19 +71,19 @@ grep -q -- '^uv run pyinfra -y inventory.py run.py --use-sudo-password' "$tmp/lo
   || { failed "pyinfra, password sudo:"; cat "$tmp/log"; }
 
 run 0 'PROVISIONER=bogus main'; rc=$?
-if [[ $rc -ne 0 ]] && grep -q 'Unknown PROVISIONER: bogus (use ansible or pyinfra)' "$tmp/out" \
+if [[ $rc -ne 0 ]] && grep -q 'Unknown PROVISIONER: bogus (use pyinfra or ansible)' "$tmp/out" \
   && ! grep -qE '^(pacman|git|uv|sudo pacman)' "$tmp/log"; then
   pass "unknown PROVISIONER fails before any bootstrap step"
 else failed "unknown PROVISIONER (rc=$rc):"; cat "$tmp/out" "$tmp/log"; fi
 
 run 0 'main'
-if grep -q '^ansible-playbook' "$tmp/log" && ! grep -q '^uv run' "$tmp/log"; then
-  pass "default PROVISIONER runs Ansible"
+if grep -q '^uv run pyinfra' "$tmp/log" && ! grep -q '^ansible-playbook' "$tmp/log"; then
+  pass "default PROVISIONER runs pyinfra only"
 else failed "default PROVISIONER:"; cat "$tmp/log"; fi
 
-run 0 'PROVISIONER=pyinfra main'
-if grep -q '^uv run pyinfra' "$tmp/log" && ! grep -q '^ansible-playbook' "$tmp/log"; then
-  pass "PROVISIONER=pyinfra runs pyinfra only"
-else failed "PROVISIONER=pyinfra main:"; cat "$tmp/log"; fi
+run 0 'PROVISIONER=ansible main'
+if grep -q '^ansible-playbook' "$tmp/log" && ! grep -q '^uv run' "$tmp/log"; then
+  pass "PROVISIONER=ansible runs Ansible only"
+else failed "PROVISIONER=ansible main:"; cat "$tmp/log"; fi
 
 exit $fail
