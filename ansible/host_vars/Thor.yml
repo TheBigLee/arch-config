@@ -11,6 +11,9 @@ extra_pacman_packages:
   - lib32-nvidia-utils
   - nvtop                # GPU process monitor
 
+# /etc/modprobe.d/nvidia.conf (desktop role): DRM modesetting + fbdev for Wayland
+nvidia_drm_options: "modeset=1 fbdev=1"
+
 extra_aur_packages:
   - mongodb-bin
   - unifi
