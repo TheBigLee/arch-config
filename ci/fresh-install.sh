@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # The fresh-install test: boot the CI VM, copy this checkout into it, run
-# install.sh twice as user ci, and require the second run to be idempotent.
+# install.sh twice as user ci with PROVISIONER=pyinfra, and require the second
+# run to be idempotent. (Ansible stays the default on real hosts; CI checks
+# it with the syntax check and script tests.)
 # Safe to run locally (unprivileged QEMU, see ci/start-vm.sh).
 # env: CI_LOG_DIR (default ./ci-logs), plus the ci/start-vm.sh settings
 set -euo pipefail
@@ -31,11 +33,11 @@ for run in 1 2; do
   # would show up as changes.
   [[ $run == 2 ]] && "$here/ci/freeze-repos.sh"
   echo "::group::install.sh run $run"
-  vm 'CONFIG_PULL=0 ./arch-config/install.sh' 2>&1 | tee "$logs/run$run.log"
+  vm 'PROVISIONER=pyinfra CONFIG_PULL=0 ./arch-config/install.sh' 2>&1 | tee "$logs/run$run.log"
   echo "::endgroup::"
 done
 
-"$here/ci/assert-idempotent.sh" "$logs/run2.log" ci
+"$here/ci/assert-pyinfra-idempotent.sh" "$logs/run2.log"
 
 # Tests that need an Arch system with Ansible (now installed in the VM).
 vm 'cd ~/arch-config && scripts/test-multilib-check.sh'

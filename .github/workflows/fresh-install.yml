@@ -50,7 +50,7 @@ jobs:
           uv run pytest -q
 
   fresh-install:
-    name: Fresh install in an Arch VM
+    name: Fresh install in an Arch VM (pyinfra)
     needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 150

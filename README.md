@@ -192,8 +192,11 @@ requests, on pushes to `main`, weekly (to catch AUR and Arch changes) and on
 demand.
 
 It boots the official Arch cloud image in QEMU (`ci/start-vm.sh`), upgrades
-and reboots it, then runs the real `install.sh` twice as user `ci` over SSH.
-The second run must report `changed=0 failed=0` (`ci/assert-idempotent.sh`).
+and reboots it, then runs the real `install.sh` twice as user `ci` over SSH,
+with `PROVISIONER=pyinfra` (see below). The second run must change nothing and
+fail nothing (`ci/assert-pyinfra-idempotent.sh`). The Ansible playbook, still
+the default on real machines, is covered by the syntax check and script tests
+in the quick job (`ci/assert-idempotent.sh` checks an Ansible run the same way).
 Before the second run, `ci/freeze-repos.sh` pins pacman to the first run's
 package databases, so packages released in between do not count as changes.
 
@@ -212,6 +215,31 @@ its own: user `ci` has passwordless sudo (so no become password is asked),
 commands run with `TERM=linux`, the image is upgraded and rebooted before the
 first run, and the repos are frozen before the second.
 
+## pyinfra (experimental)
+
+`pyinfra/` is a port of the whole Ansible setup to
+[pyinfra](https://pyinfra.com), kept to compare the two tools. Ansible stays
+the default; nothing under `ansible/` depends on it.
+
+```bash
+PROVISIONER=pyinfra ./install.sh               # bootstrap, then the pyinfra deploy
+cd pyinfra && uv run pyinfra -y inventory.py run.py      # the deploy alone
+PYINFRA_FEATURES=10_base,30_services uv run pyinfra -y inventory.py run.py
+uv run pyinfra --dry inventory.py run.py       # show what would change
+```
+
+- `deploys/NN_<feature>/deploy.py`: one feature per Ansible role (plus
+  `00_system` for the playbook's pre_tasks), run in numeric order. A feature
+  is skipped when `<feature>_enabled` is false in the host data
+  (`paperless_ai` is off unless enabled).
+- Data comes from the Ansible YAML (`vars/packages.yml`, `host_vars/`, role
+  defaults), with Ansible's precedence, so packages and settings are defined
+  once.
+- `lib/ops.py`: operations pyinfra does not ship, such as file writes checked
+  with `visudo`/`nft` first, AUR installs, and the pinned SDDM theme checkout.
+- pyinfra is pinned with uv (`pyproject.toml`, `uv.lock`); tests:
+  `uv run pytest`.
+
 ## Repository structure
 
 ```
@@ -220,6 +248,7 @@ arch-config/
 ├── install.sh                  # Phase 2: post-boot bootstrap
 ├── lint-packages.py            # report installed vs declared package drift
 ├── ci/                         # fresh-install test: QEMU VM harness (see above)
+├── pyinfra/                    # experimental pyinfra port (see above)
 ├── scripts/                    # local tests and helpers
 └── ansible/
     ├── setup.yml               # main playbook
