@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# The fresh-install test: boot the CI VM, copy this checkout into it, run
+# install.sh twice as user ci, and require the second run to be idempotent.
+# Safe to run locally (unprivileged QEMU, see ci/start-vm.sh).
+# env: CI_LOG_DIR (default ./ci-logs), plus the ci/start-vm.sh settings
+set -euo pipefail
+here="$(cd "$(dirname "$0")/.." && pwd)"
+dir="${CI_VM_DIR:-$HOME/.cache/arch-config-ci}"
+logs="${CI_LOG_DIR:-$here/ci-logs}"
+mkdir -p "$logs"
+vm() { "$here/ci/vm-exec.sh" "$@"; }
+
+on_failure() {
+  echo "::group::VM journal (last 200 lines)"
+  vm 'sudo journalctl -b --no-pager | tail -200' 2>/dev/null || true
+  echo "::endgroup::"
+  echo "::group::VM console (last 60 lines)"
+  tail -60 "$dir/console.log" 2>/dev/null || true
+  echo "::endgroup::"
+}
+trap on_failure ERR
+trap '"$here/ci/stop-vm.sh"; cp "$dir/console.log" "$logs/" 2>/dev/null || true' EXIT
+
+"$here/ci/start-vm.sh"
+"$here/ci/check-vm.sh"
+
+# Copy this checkout (tracked files plus .git, like a clone). install.sh then
+# treats it as present, and CONFIG_PULL=0 keeps it from pulling GitHub main.
+{ git -C "$here" ls-files -z; printf '.git\0'; } | tar -C "$here" --null -T - -c \
+  | vm 'mkdir -p ~/arch-config && tar -C ~/arch-config -x'
+
+for run in 1 2; do
+  # Run 2 must see the same repos as run 1, or packages released in between
+  # would show up as changes.
+  [[ $run == 2 ]] && "$here/ci/freeze-repos.sh"
+  echo "::group::install.sh run $run"
+  vm 'CONFIG_PULL=0 ./arch-config/install.sh' 2>&1 | tee "$logs/run$run.log"
+  echo "::endgroup::"
+done
+
+"$here/ci/assert-idempotent.sh" "$logs/run2.log" ci
+
+# Tests that need an Arch system with Ansible (now installed in the VM).
+vm 'cd ~/arch-config && scripts/test-multilib-check.sh'

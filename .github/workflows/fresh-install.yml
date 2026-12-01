@@ -1,0 +1,91 @@
+name: Fresh install
+
+"on":
+  # Branches are tested through their pull request; push covers main only,
+  # so a branch with an open PR does not run twice.
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 3 * * 1" # weekly, Monday 03:17 UTC: catches AUR/Arch drift
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fresh-install-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Syntax and unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install Ansible
+        run: |
+          pipx install ansible-core
+          ansible-galaxy collection install community.general
+
+      - name: Playbook syntax check
+        working-directory: ansible
+        run: ansible-playbook -i inventory setup.yml --syntax-check
+
+      - name: Script tests
+        run: |
+          scripts/test-install-sh.sh
+          scripts/test-assert-idempotent.sh
+          scripts/test-ci-host.sh
+
+  fresh-install:
+    name: Fresh install in an Arch VM
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      CI_VM_DIR: ${{ github.workspace }}/.vm
+      VM_MEM: 10G
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Enable KVM and install QEMU
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends qemu-system-x86 qemu-utils genisoimage
+
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Cloud image checksum
+        id: image
+        shell: bash # with pipefail: a failed download must not give an empty cache key
+        run: |
+          sha="$(curl -fsSL https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2.SHA256 | cut -d' ' -f1)"
+          test -n "$sha"
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Cache cloud image
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .vm/cache
+          key: arch-cloudimg-${{ steps.image.outputs.sha256 }}
+
+      - name: Run install.sh twice
+        run: ci/fresh-install.sh
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: fresh-install-logs
+          path: ci-logs/
+          if-no-files-found: ignore
