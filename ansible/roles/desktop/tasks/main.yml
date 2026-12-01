@@ -10,6 +10,16 @@
     groups: input
     append: true
 
+# NVIDIA DRM kernel modesetting and framebuffer for Wayland. No package owns
+# this file (the old installer wrote it); hosts set nvidia_drm_options.
+- name: Configure nvidia_drm module options
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/modprobe.d/nvidia.conf
+    content: "options nvidia_drm {{ nvidia_drm_options }}\n"
+    mode: '0644'
+  when: nvidia_drm_options is defined
+
 - name: Install SDDM theme simple_sddm_2
   become: true
   ansible.builtin.git:
