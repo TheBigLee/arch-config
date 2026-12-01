@@ -184,6 +184,34 @@ ansible-playbook -i inventory setup.yml --limit "$(hostname)" --tags services --
 
 ---
 
+## CI: fresh-install test
+
+`.github/workflows/fresh-install.yml` checks that a clean machine can be set up
+from this repo, and that setting it up again changes nothing. It runs on pull
+requests, on pushes to `main`, weekly (to catch AUR and Arch changes) and on
+demand.
+
+It boots the official Arch cloud image in QEMU (`ci/start-vm.sh`), upgrades
+and reboots it, then runs the real `install.sh` twice as user `ci` over SSH.
+The second run must report `changed=0 failed=0` (`ci/assert-idempotent.sh`).
+Before the second run, `ci/freeze-repos.sh` pins pacman to the first run's
+package databases, so packages released in between do not count as changes.
+
+Run it locally (unprivileged QEMU, needs `/dev/kvm`, `qemu` and `genisoimage`;
+about 40 minutes):
+
+```bash
+ci/fresh-install.sh          # logs in ./ci-logs, VM files in ~/.cache/arch-config-ci
+scripts/test-ci-vm.sh        # only check that the VM comes up as a normal machine
+```
+
+The CI machine is the inventory host `ci`. Playbook differences from a real
+machine live only in `ansible/host_vars/ci.yml`; today that is
+`secureboot_enabled: false` (the VM has no Secure Boot). The test harness adds
+its own: user `ci` has passwordless sudo (so no become password is asked),
+commands run with `TERM=linux`, the image is upgraded and rebooted before the
+first run, and the repos are frozen before the second.
+
 ## Repository structure
 
 ```
@@ -191,6 +219,8 @@ arch-config/
 ├── pre-install.sh              # Phase 1: pacstrap + chroot config (run from ISO)
 ├── install.sh                  # Phase 2: post-boot bootstrap
 ├── lint-packages.py            # report installed vs declared package drift
+├── ci/                         # fresh-install test: QEMU VM harness (see above)
+├── scripts/                    # local tests and helpers
 └── ansible/
     ├── setup.yml               # main playbook
     ├── inventory               # machine list
@@ -198,7 +228,9 @@ arch-config/
     │   └── packages.yml        # shared defaults (packages, services)
     ├── host_vars/
     │   ├── Thor.yml            # desktop overrides
-    │   └── Freya.yml           # laptop overrides
+    │   ├── Freya.yml           # laptop overrides
+    │   └── ci.yml              # CI VM: only the switches CI needs
+    ├── tasks/                  # shared task files (multilib check)
     └── roles/
         ├── base/               # pacman packages, locale, timezone, hostname, shell, sudo
         ├── aur/                # paru AUR installs
