@@ -1,0 +1,12 @@
+# Prints, as JSON, every variable the test asks for, resolved by Ansible with
+# the same vars_files as ansible/setup.yml. Used by test_data.py only.
+- name: Dump variables
+  hosts: all
+  gather_facts: false
+  connection: local
+  vars_files:
+    - ../../ansible/vars/packages.yml
+  tasks:
+    - name: Dump
+      ansible.builtin.debug:
+        msg: "{{ dict(dump_keys | zip(dump_keys | map('extract', vars))) | to_json }}"

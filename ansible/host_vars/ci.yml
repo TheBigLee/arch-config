@@ -11,3 +11,7 @@ extra_aur_packages: []
 extra_services_enable: []
 
 secureboot_enabled: false   # QEMU boots the VM with SeaBIOS: no EFI, no Secure Boot
+
+# pyinfra only (deploys/80_t3_code). The VM is not on a tailnet, so no tailscale serve.
+t3_code_enabled: true
+t3_code_tailscale_serve: false

@@ -9,12 +9,13 @@ Reproducible Arch Linux setup for two machines:
 
 ## Overview
 
-Four layers, each with a clear scope:
+Each layer has a clear scope:
 
 ```
 pre-install.sh      Run once from Arch ISO — pacstrap + chroot config
 install.sh          Run once after first boot — wires everything together
-ansible/            Idempotent system config — re-run any time
+pyinfra/            Idempotent system config — re-run any time (default)
+ansible/            Host data (YAML) for both tools; Ansible playbook as fallback
 chezmoi             Dotfiles — re-apply any time with chezmoi apply
 ```
 
@@ -85,17 +86,17 @@ What it does, in order:
 | Install paru | Builds from AUR if not present |
 | Install chezmoi | Via paru |
 | Clone config repo | Pulls this repo if not already present |
-| Run Ansible | `ansible-playbook -i inventory setup.yml --limit $(hostname)` — includes `chezmoi init --apply` |
+| Run pyinfra | `uv run pyinfra -y inventory.py run.py` in `pyinfra/` — includes `chezmoi init --apply`. `PROVISIONER=ansible` runs the Ansible playbook instead |
 
 The Hyprland desktop needs no installer: packages come from `ansible/vars/packages.yml`,
-system settings (SDDM theme, GTK/cursor theme, `input` group) from the `desktop` role,
+system settings (SDDM theme, GTK/cursor theme, `input` group) from the `60_desktop` feature,
 and all desktop dotfiles (Hyprland, waybar, rofi, kitty, …) from chezmoi.
 
 ---
 
 ### 3. Enable Secure Boot
 
-After `install.sh` completes, the `secureboot` Ansible role will have:
+After `install.sh` completes, the `50_secureboot` feature will have:
 - Generated custom Secure Boot keys with `sbctl`
 - Enrolled them (including Microsoft CA for hardware firmware compatibility)
 - Signed all UKIs in `/efi/EFI/Linux/`
@@ -115,7 +116,8 @@ From this point on, sbctl's mkinitcpio post hook re-signs the UKIs automatically
 
 ## Adding a new machine
 
-**1.** Add it to `ansible/inventory`:
+**1.** pyinfra needs no inventory entry: it picks `host_vars/<hostname>.yml` from
+`/etc/hostname`. For the Ansible fallback only, add it to `ansible/inventory`:
 
 ```ini
 [desktops]
@@ -167,19 +169,29 @@ chezmoi cd            # jump to the chezmoi source directory
 Dotfiles live in the separate [dot-chezmoi](https://github.com/TheBigLee/dot-chezmoi) repo
 (`chezmoi_repo` in `ansible/vars/packages.yml`). Machine-specific templating belongs there.
 
-### Re-running Ansible
+### Re-running pyinfra
 
-Ansible is idempotent — safe to re-run any time to drift back to desired state:
+The deploy is idempotent — safe to re-run any time to drift back to desired state:
+
+```bash
+cd ~/arch-config/pyinfra
+uv run pyinfra --dry --use-sudo-password inventory.py run.py   # preview
+uv run pyinfra -y --use-sudo-password inventory.py run.py      # apply
+```
+
+To run only specific features:
+
+```bash
+PYINFRA_FEATURES=10_base,30_services uv run pyinfra -y --use-sudo-password inventory.py run.py
+```
+
+Use one tool per machine. Both write the same files, but with a different
+"Managed by" header, so alternating them rewrites those files every run.
+The Ansible fallback:
 
 ```bash
 cd ~/arch-config/ansible
 ansible-playbook -i inventory setup.yml --limit "$(hostname)" --ask-become-pass
-```
-
-To run only specific roles:
-
-```bash
-ansible-playbook -i inventory setup.yml --limit "$(hostname)" --tags services --ask-become-pass
 ```
 
 ---
@@ -192,8 +204,10 @@ requests, on pushes to `main`, weekly (to catch AUR and Arch changes) and on
 demand.
 
 It boots the official Arch cloud image in QEMU (`ci/start-vm.sh`), upgrades
-and reboots it, then runs the real `install.sh` twice as user `ci` over SSH.
-The second run must report `changed=0 failed=0` (`ci/assert-idempotent.sh`).
+and reboots it, then runs the real `install.sh` twice as user `ci` over SSH,
+with `PROVISIONER=pyinfra` (the default). The second run must change nothing and
+fail nothing (`ci/assert-pyinfra-idempotent.sh`). The Ansible fallback is covered by the syntax check and script tests
+in the quick job (`ci/assert-idempotent.sh` checks an Ansible run the same way).
 Before the second run, `ci/freeze-repos.sh` pins pacman to the first run's
 package databases, so packages released in between do not count as changes.
 
@@ -212,6 +226,44 @@ its own: user `ci` has passwordless sudo (so no become password is asked),
 commands run with `TERM=linux`, the image is upgraded and rebooted before the
 first run, and the repos are frozen before the second.
 
+## pyinfra
+
+`pyinfra/` configures the machine with [pyinfra](https://pyinfra.com). It is
+a port of the whole Ansible setup and the default since 2026-12; the Ansible
+playbook stays as a fallback (`PROVISIONER=ansible`) and nothing under
+`ansible/` depends on pyinfra.
+
+```bash
+./install.sh                                   # bootstrap, then the pyinfra deploy
+cd pyinfra && uv run pyinfra -y inventory.py run.py      # the deploy alone
+PYINFRA_FEATURES=10_base,30_services uv run pyinfra -y inventory.py run.py
+uv run pyinfra --dry inventory.py run.py       # show what would change
+```
+
+Without `-y`, pyinfra evaluates every check before anything runs. That is
+fine on a machine that is already set up (`--dry` is a preview there; it does
+not sync the pacman databases), but on a fresh machine some checks look at
+things earlier steps create, so always use `-y` there (`install.sh` does).
+
+- `deploys/NN_<feature>/deploy.py`: one feature per Ansible role (plus
+  `00_system` for the playbook's pre_tasks), run in numeric order. A feature
+  is skipped when `<feature>_enabled` is false in the host data
+  (`paperless_ai` is off unless enabled).
+- Data comes from the Ansible YAML (`vars/packages.yml`, `host_vars/`, role
+  defaults), with Ansible's precedence, so packages and settings are defined
+  once.
+- `lib/ops.py`: operations pyinfra does not ship, such as file writes checked
+  with `visudo`/`nft` first, AUR installs, and the pinned SDDM theme checkout.
+- pyinfra is pinned with uv (`pyproject.toml`, `uv.lock`); tests:
+  `uv run pytest`.
+- `80_t3_code` (pyinfra only; on for Freya and Thor): the
+  [T3 Code](https://t3.codes) server as a user service on `127.0.0.1:3773`,
+  published only on the tailnet with `tailscale serve` at
+  `http://<host>.vpn.bigli.io:3773`. Plain HTTP because the Headscale server
+  issues no HTTPS certificates; WireGuard encrypts it. Never Funnel or T3
+  Connect. Afterwards, once per machine: sign in to an agent (e.g.
+  `claude auth login`) and pair devices with `t3 pair`.
+
 ## Repository structure
 
 ```
@@ -220,6 +272,7 @@ arch-config/
 ├── install.sh                  # Phase 2: post-boot bootstrap
 ├── lint-packages.py            # report installed vs declared package drift
 ├── ci/                         # fresh-install test: QEMU VM harness (see above)
+├── pyinfra/                    # system config with pyinfra (default, see above)
 ├── scripts/                    # local tests and helpers
 └── ansible/
     ├── setup.yml               # main playbook
