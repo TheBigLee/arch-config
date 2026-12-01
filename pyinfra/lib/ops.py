@@ -8,6 +8,7 @@ machine as it was before the run.
 
 import base64
 import hashlib
+import json
 import re
 import shlex
 from collections.abc import Callable
@@ -131,6 +132,25 @@ _UNSIGNED_UKI = re.compile(r"^\S+ (/efi/EFI/Linux/\S+\.efi) is not signed", re.M
 
 def unsigned_ukis(verify_output: str) -> list[str]:
     return _UNSIGNED_UKI.findall(verify_output)
+
+
+def nft_ruleset(ports: list[int]) -> str:
+    """The local-guard nftables ruleset (as in the Ansible paperless_ai role)."""
+    port_list = ", ".join(str(p) for p in ports)
+    return (
+        "#!/usr/bin/nft -f\n"
+        "# Managed by pyinfra (paperless_ai).\n"
+        "# Separate table so it never touches Docker's or Tailscale's rules.\n"
+        "# The leading create/delete pair makes reloading idempotent.\n"
+        "table inet local_guard\n"
+        "delete table inet local_guard\n"
+        "table inet local_guard {\n"
+        "  chain input {\n"
+        "    type filter hook input priority filter; policy accept;\n"
+        f'    tcp dport {{ {port_list} }} iifname != {{ "lo", "tailscale0" }} drop\n'
+        "  }\n"
+        "}\n"
+    )
 
 
 def assert_multilib(repo_list: str) -> None:
@@ -282,6 +302,48 @@ def git_pinned(src: str, dest: str, commit: str):
     if _read(f"{dest}/.git/HEAD") is None:
         yield f"git clone {shlex.quote(src)} {shlex.quote(dest)}"
     yield f"{git} fetch origin && {git} checkout --detach {shlex.quote(commit)}"
+
+
+@operation()
+def secureboot_enroll_and_sign():
+    """Enroll custom Secure Boot keys (only while the firmware is in Setup
+    Mode) and sign every unsigned UKI, as the Ansible secureboot role does.
+    UNTESTED BY CI: the CI VM has no EFI. Review before running on hardware."""
+    status = json.loads(_run("sbctl status --json"))
+    if status.get("setup_mode"):
+        if _run("test -e /var/lib/sbctl/keys/db/db.key && echo y || true") == "":
+            yield "sbctl create-keys"
+        # EFI vars for KEK and db are immutable by default; must remove the
+        # immutable flag before enrolling.
+        yield (
+            "find /sys/firmware/efi/efivars -maxdepth 1 \\( -name 'KEK-*' -o -name 'db-*' \\)"
+            " -exec chattr -i {} + || true"
+        )
+        # --microsoft enrolls the Microsoft 3rd-party UEFI CA alongside your
+        # own keys, so hardware firmware (NIC, GPU option ROMs) keeps working.
+        yield "sbctl enroll-keys --microsoft"
+    unsigned = unsigned_ukis(_run("sbctl verify 2>&1 || true"))
+    for uki in unsigned:
+        yield f"sbctl sign --save {shlex.quote(uki)}"
+    if not status.get("setup_mode") and not unsigned:
+        host.noop("keys enrolled and all UKIs signed")
+
+
+@operation()
+def secureboot_verified():
+    """Fail unless sbctl verify succeeds; remind to enable Secure Boot."""
+    out = _run("sbctl verify")
+    status = json.loads(_run("sbctl status --json"))
+    note = (
+        ""
+        if status.get("secure_boot")
+        else (
+            " NEXT STEP: reboot into the UEFI firmware setup and ENABLE Secure Boot;"
+            " check afterwards with sbctl status."
+        )
+    )
+    host.noop(f"all EFI images signed:\n{out}{note}")
+    yield from ()
 
 
 @operation()

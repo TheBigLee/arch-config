@@ -176,3 +176,22 @@ def test_assert_multilib():
         OperationError, match=r"multilib repository is not enabled in /etc/pacman.conf"
     ):
         assert_multilib("core\nextra\nmultilib-testing\n")
+
+
+def test_nft_ruleset_text():
+    from lib.ops import nft_ruleset
+
+    assert nft_ruleset([3000, 11434]) == (
+        "#!/usr/bin/nft -f\n"
+        "# Managed by pyinfra (paperless_ai).\n"
+        "# Separate table so it never touches Docker's or Tailscale's rules.\n"
+        "# The leading create/delete pair makes reloading idempotent.\n"
+        "table inet local_guard\n"
+        "delete table inet local_guard\n"
+        "table inet local_guard {\n"
+        "  chain input {\n"
+        "    type filter hook input priority filter; policy accept;\n"
+        '    tcp dport { 3000, 11434 } iifname != { "lo", "tailscale0" } drop\n'
+        "  }\n"
+        "}\n"
+    )
