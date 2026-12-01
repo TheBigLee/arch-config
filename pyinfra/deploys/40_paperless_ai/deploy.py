@@ -51,22 +51,6 @@ WantedBy=multi-user.target
     mode="0644",
     **root,
 )
-systemd.service(
-    name="Enable and start local-guard",
-    service="local-guard",
-    running=True,
-    enabled=True,
-    daemon_reload=True,
-    **root,
-)
-systemd.service(
-    name="Restart local-guard after a change",
-    service="local-guard",
-    restarted=True,
-    _if=any_changed(guard_rules, guard_unit),
-    **root,
-)
-
 files.directory(
     name="Ensure ollama.service drop-in directory exists",
     path="/etc/systemd/system/ollama.service.d",
@@ -113,13 +97,35 @@ WantedBy=multi-user.target
     mode="0644",
     **root,
 )
+# Write every unit first, then reload once, and only after a unit changed:
+# systemd.service(daemon_reload=True) reloads on every run, so the feature
+# would never report "no change".
+systemd.daemon_reload(
+    name="Reload systemd after a unit change",
+    _if=any_changed(guard_unit, ollama_override, paperless_ai_unit),
+    **root,
+)
+systemd.service(
+    name="Enable and start local-guard",
+    service="local-guard",
+    running=True,
+    enabled=True,
+    **root,
+)
+systemd.service(
+    name="Restart local-guard after a change",
+    service="local-guard",
+    restarted=True,
+    _if=any_changed(guard_rules, guard_unit),
+    **root,
+)
+
 for service, changed in [("ollama", ollama_override), ("paperless-ai", paperless_ai_unit)]:
     systemd.service(
         name=f"Enable and start {service}",
         service=service,
         running=True,
         enabled=True,
-        daemon_reload=True,
         **root,
     )
     systemd.service(

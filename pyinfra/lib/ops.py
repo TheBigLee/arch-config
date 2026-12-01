@@ -29,7 +29,7 @@ def validated_write_script(
     dest: str, content: str, mode: str, owner: str, group: str, validate: str | None
 ) -> str:
     """Shell that writes ``content`` to a temp file next to ``dest``, runs
-    ``validate`` on it (``%s`` = temp path) and only then installs it over
+    ``validate`` on it (``%s`` = temp path) and only then renames it over
     ``dest``. On a failed check ``dest`` is untouched and the script fails.
     Runs in a subshell, so its trap does not replace a caller's trap."""
     q = shlex.quote
@@ -44,7 +44,15 @@ def validated_write_script(
     ]
     if validate:
         lines.append(validate.replace("%s", '"$tmp"'))
-    lines += [f'install -m {q(mode)} -o {q(owner)} -g {q(group)} "$tmp" {q(dest)}', ")"]
+    # Rename within the same directory: the target is replaced atomically and
+    # never missing (install(1) unlinks it first; a crash then would leave no
+    # /etc/sudoers at all).
+    lines += [
+        f'chown {q(f"{owner}:{group}")} "$tmp"',
+        f'chmod {q(mode)} "$tmp"',
+        f'mv -f "$tmp" {q(dest)}',
+        ")",
+    ]
     return "\n".join(lines)
 
 
@@ -132,6 +140,13 @@ _UNSIGNED_UKI = re.compile(r"^\S+ (/efi/EFI/Linux/\S+\.efi) is not signed", re.M
 
 def unsigned_ukis(verify_output: str) -> list[str]:
     return _UNSIGNED_UKI.findall(verify_output)
+
+
+def aur_to_install(packages: list[str], installed: set[str], outdated: str) -> list[str]:
+    """Listed packages that are missing or that `paru -Qua` reports as
+    outdated, in list order: what `paru -S --needed <all>` would install."""
+    stale = {line.split()[0] for line in outdated.splitlines() if line.strip()}
+    return [p for p in packages if p not in installed or p in stale]
 
 
 def nft_ruleset(ports: list[int]) -> str:
@@ -244,15 +259,31 @@ def absent_if(path: str, predicate: Callable[[str], bool]):
     yield f"rm -f {shlex.quote(path)}"
 
 
+# Sync, then list pending upgrades. A failed sync fails (no silent skip);
+# `pacman -Qu` exits 1 when nothing is pending, which is fine.
+UPGRADE_CHECK = "pacman -Sy --noconfirm >/dev/null && { pacman -Qu || true; }"
+
+
+def upgrade_commands(pending: str | None) -> list[str]:
+    """Commands for the system upgrade. ``pending`` is the output of
+    UPGRADE_CHECK, or None when not executing (--dry, or the change check of
+    a run without -y): then the databases are not synced, since a sync
+    without an upgrade is the partial-upgrade state."""
+    if pending is None:
+        return ["pacman -Syu --noconfirm"]
+    return ["pacman -Su --noconfirm"] if pending.strip() else []
+
+
 @operation()
 def system_upgrade():
     """pacman -Syu that reports a change only when packages were upgraded.
     The sync happens in the same operation as the upgrade (no partial upgrade)."""
-    pending = _run("pacman -Sy --noconfirm >/dev/null && pacman -Qu || true").strip()
-    if not pending:
+    pending = _run(UPGRADE_CHECK) if host.state.is_executing else None
+    commands = upgrade_commands(pending)
+    if not commands:
         host.noop("system is up to date")
         return
-    yield "pacman -Su --noconfirm"
+    yield from commands
 
 
 def _locale_key(name: str) -> str:
@@ -269,14 +300,14 @@ def locale_generated(locale: str):
 
 @operation()
 def aur_packages(user: str, packages: list[str], rule_path: str = AUR_RULE):
-    """Install missing AUR packages with paru, as ``user``, with a temporary
+    """Install missing or outdated AUR packages with paru, as ``user``, with a temporary
     NOPASSWD pacman rule that is removed again on any exit."""
-    installed = host.get_fact(PacmanPackages)
-    missing = [p for p in packages if p not in installed]
-    if not missing:
-        host.noop("all AUR packages are installed")
+    outdated = _run("paru -Qua 2>/dev/null || true", _sudo=False)
+    todo = aur_to_install(packages, set(host.get_fact(PacmanPackages)), outdated)
+    if not todo:
+        host.noop("all AUR packages are installed and up to date")
         return
-    yield aur_script(user, missing, rule_path)
+    yield aur_script(user, todo, rule_path)
 
 
 @operation()

@@ -228,6 +228,11 @@ PYINFRA_FEATURES=10_base,30_services uv run pyinfra -y inventory.py run.py
 uv run pyinfra --dry inventory.py run.py       # show what would change
 ```
 
+Without `-y`, pyinfra evaluates every check before anything runs. That is
+fine on a machine that is already set up (`--dry` is a preview there; it does
+not sync the pacman databases), but on a fresh machine some checks look at
+things earlier steps create, so always use `-y` there (`install.sh` does).
+
 - `deploys/NN_<feature>/deploy.py`: one feature per Ansible role (plus
   `00_system` for the playbook's pre_tasks), run in numeric order. A feature
   is skipped when `<feature>_enabled` is false in the host data

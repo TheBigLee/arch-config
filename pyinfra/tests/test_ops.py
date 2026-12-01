@@ -195,3 +195,84 @@ def test_nft_ruleset_text():
         "  }\n"
         "}\n"
     )
+
+
+def test_validated_write_replaces_by_rename(tmp_path):
+    # `install` unlinks the target before writing it; a crash in between
+    # leaves /etc/sudoers missing. The write must be a rename in one dir.
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "install").write_text("#!/bin/sh\nexit 99\n")
+    (bin_dir / "install").chmod(0o755)
+    dest = tmp_path / "f"
+    dest.write_text("old\n")
+    r = run(validated_write_script(str(dest), "new\n", "0440", ME, MY_GROUP, None), bin_dir)
+    assert r.returncode == 0, r.stderr
+    assert dest.read_text() == "new\n"
+    assert oct(dest.stat().st_mode & 0o777) == "0o440"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["bin", "f"]
+
+
+def test_aur_to_install():
+    from lib.ops import aur_to_install
+
+    outdated = "foo-bin 1.0-1 -> 1.1-1\nnot-listed 2-1 -> 3-1\n"
+    assert aur_to_install(["foo-bin", "bar", "baz"], {"foo-bin", "baz"}, outdated) == [
+        "foo-bin",
+        "bar",
+    ]
+    assert aur_to_install(["baz"], {"baz"}, "") == []
+
+
+def stub_pacman(tmp_path: Path, sync_rc: int, pending: str) -> Path:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "pacman").write_text(
+        "#!/bin/sh\n"
+        f'case "$1" in -Sy) exit {sync_rc} ;; -Qu) printf %s "{pending}"; '
+        f'[ -n "{pending}" ] || exit 1 ;; esac\n'
+    )
+    (bin_dir / "pacman").chmod(0o755)
+    return bin_dir
+
+
+def test_upgrade_check_fails_when_sync_fails(tmp_path):
+    from lib.ops import UPGRADE_CHECK
+
+    assert run(UPGRADE_CHECK, stub_pacman(tmp_path, 1, "")).returncode != 0
+
+
+def test_upgrade_check_nothing_pending(tmp_path):
+    from lib.ops import UPGRADE_CHECK
+
+    r = run(UPGRADE_CHECK, stub_pacman(tmp_path, 0, ""))
+    assert (r.returncode, r.stdout) == (0, "")
+
+
+def test_upgrade_commands():
+    from lib.ops import upgrade_commands
+
+    # Not executing (--dry, or the change check of a run without -y): never
+    # sync the databases, just show the full upgrade.
+    assert upgrade_commands(None) == ["pacman -Syu --noconfirm"]
+    assert upgrade_commands("") == []
+    assert upgrade_commands("linux 6.1-1 -> 6.2-1\n") == ["pacman -Su --noconfirm"]
+
+
+def test_paperless_daemon_reload_only_on_change():
+    # systemd.service(daemon_reload=True) reloads on every run, so the feature
+    # would never be idempotent: one daemon_reload, only after a unit changed.
+    import ast
+
+    tree = ast.parse((Path(__file__).parents[1] / "deploys/40_paperless_ai/deploy.py").read_text())
+    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)]
+
+    def name(c):
+        return ast.unparse(c.func)
+
+    for c in calls:
+        if name(c) == "systemd.service":
+            assert "daemon_reload" not in {k.arg for k in c.keywords}
+    reloads = [c for c in calls if name(c) == "systemd.daemon_reload"]
+    assert len(reloads) == 1
+    assert "_if" in {k.arg for k in reloads[0].keywords}
