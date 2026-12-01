@@ -168,6 +168,35 @@ def nft_ruleset(ports: list[int]) -> str:
     )
 
 
+def _serve_status(status_json: str) -> dict:
+    return json.loads(status_json) if status_json.strip() else {}
+
+
+def tailscale_funnel_on(status_json: str, port: int) -> bool:
+    """True when `tailscale serve status --json` shows Funnel (public internet
+    access) on ``port`` for any host name."""
+    funnel = _serve_status(status_json).get("AllowFunnel") or {}
+    return any(k.endswith(f":{port}") and v for k, v in funnel.items())
+
+
+def tailscale_serve_command(port: int, target: str) -> str:
+    """Plain HTTP on the tailnet: the Headscale control server issues no HTTPS
+    certificates (`--https` fails with 501). WireGuard encrypts the traffic."""
+    return f"tailscale serve --bg --http={int(port)} {shlex.quote(target)}"
+
+
+def tailscale_serve_configured(status_json: str, port: int, target: str) -> bool:
+    """True when the tailnet endpoint on ``port`` proxies "/" to ``target``, without Funnel."""
+    if tailscale_funnel_on(status_json, port):
+        return False
+    web = _serve_status(status_json).get("Web") or {}
+    return any(
+        host_port.endswith(f":{port}")
+        and ((cfg.get("Handlers") or {}).get("/") or {}).get("Proxy") == target
+        for host_port, cfg in web.items()
+    )
+
+
 def assert_multilib(repo_list: str) -> None:
     if "multilib" not in repo_list.split():
         raise OperationError("multilib repository is not enabled in /etc/pacman.conf")
@@ -375,6 +404,22 @@ def secureboot_verified():
     )
     host.noop(f"all EFI images signed:\n{out}{note}")
     yield from ()
+
+
+@operation()
+def tailscale_serve(port: int, target: str):
+    """Publish ``target`` on ``port`` inside the tailnet only (`tailscale
+    serve`; never Funnel). Fails when Funnel is on for the port."""
+    status = _run("tailscale serve status --json 2>/dev/null || true")
+    if tailscale_funnel_on(status, port):
+        raise OperationError(
+            f"tailscale funnel is on for :{port}, which makes it public; "
+            f"turn it off with: tailscale funnel {port} off"
+        )
+    if tailscale_serve_configured(status, port, target):
+        host.noop(f"tailnet :{port} -> {target}")
+        return
+    yield tailscale_serve_command(port, target)
 
 
 @operation()

@@ -276,3 +276,46 @@ def test_paperless_daemon_reload_only_on_change():
     reloads = [c for c in calls if name(c) == "systemd.daemon_reload"]
     assert len(reloads) == 1
     assert "_if" in {k.arg for k in reloads[0].keywords}
+
+
+SERVE_STATUS = """{
+  "TCP": {"3773": {"HTTP": true}},
+  "Web": {"freya.vpn.bigli.io:3773": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:3773"}}}}
+}"""
+
+
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [
+        (SERVE_STATUS, True),
+        ("{}", False),
+        ("", False),
+        (SERVE_STATUS.replace("127.0.0.1:3773", "127.0.0.1:3000"), False),
+        (SERVE_STATUS.replace("ts.net:3773", "ts.net:8443").replace("io:3773", "io:8443"), False),
+        # Funnel exposes it to the internet: never count that as configured.
+        (SERVE_STATUS[:-2] + ',\n  "AllowFunnel": {"freya.vpn.bigli.io:3773": true}\n}', False),
+    ],
+)
+def test_tailscale_serve_configured(status, expected):
+    from lib.ops import tailscale_serve_configured
+
+    assert tailscale_serve_configured(status, 3773, "http://127.0.0.1:3773") is expected
+
+
+def test_tailscale_funnel_on():
+    from lib.ops import tailscale_funnel_on
+
+    funnel = SERVE_STATUS[:-2] + ',\n  "AllowFunnel": {"freya.vpn.bigli.io:3773": true}\n}'
+    assert tailscale_funnel_on(funnel, 3773) is True
+    assert tailscale_funnel_on(SERVE_STATUS, 3773) is False
+    assert tailscale_funnel_on("", 3773) is False
+
+
+def test_tailscale_serve_command_is_plain_http():
+    # Headscale has no HTTPS certificates (tailscale serve --https fails with
+    # 501), so the tailnet endpoint is plain HTTP; WireGuard encrypts it.
+    from lib.ops import tailscale_serve_command
+
+    assert tailscale_serve_command(3773, "http://127.0.0.1:3773") == (
+        "tailscale serve --bg --http=3773 http://127.0.0.1:3773"
+    )

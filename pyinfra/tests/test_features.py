@@ -42,3 +42,11 @@ def test_env_filter_unknown_raises(deploys, monkeypatch):
     monkeypatch.setenv("PYINFRA_FEATURES", "99_nope")
     with pytest.raises(ValueError, match="99_nope"):
         enabled_features(deploys, {})
+
+
+def test_t3_code_off_by_default(tmp_path, monkeypatch):
+    monkeypatch.delenv("PYINFRA_FEATURES", raising=False)
+    (tmp_path / "80_t3_code").mkdir()
+    (tmp_path / "80_t3_code" / "deploy.py").write_text("")
+    assert enabled_features(tmp_path, {}) == []
+    assert names(enabled_features(tmp_path, {"t3_code_enabled": True})) == ["80_t3_code"]

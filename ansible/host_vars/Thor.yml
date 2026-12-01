@@ -23,3 +23,6 @@ extra_services_enable:
 
 # Local LLM stack: Ollama (CUDA) + paperless-ai on :3000
 paperless_ai_enabled: true
+
+# pyinfra only (deploys/80_t3_code): T3 Code server, tailnet access only
+t3_code_enabled: true

@@ -39,5 +39,15 @@ done
 
 "$here/ci/assert-pyinfra-idempotent.sh" "$logs/run2.log"
 
+# t3-code must listen on 127.0.0.1 only (tailnet access goes through
+# tailscale serve). It can take a few seconds to bind after the run.
+for _ in $(seq 30); do
+  listen="$(vm 'ss -tlnH "sport = :3773"' | awk '{print $4}' | sort -u)"
+  [[ -n "$listen" ]] && break
+  sleep 2
+done
+if [[ "$listen" == "127.0.0.1:3773" ]]; then echo "PASS: t3-code listens on 127.0.0.1:3773 only"
+else echo "FAIL: t3-code listen addresses: ${listen:-none}"; exit 1; fi
+
 # Tests that need an Arch system with Ansible (now installed in the VM).
 vm 'cd ~/arch-config && scripts/test-multilib-check.sh'

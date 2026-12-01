@@ -24,3 +24,6 @@ extra_aur_packages: []
 extra_services_enable:
   - tlp.service          # Power management daemon
   - bluetooth.service
+
+# pyinfra only (deploys/80_t3_code): T3 Code server, tailnet access only
+t3_code_enabled: true
