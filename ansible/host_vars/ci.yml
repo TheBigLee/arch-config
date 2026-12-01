@@ -1,0 +1,13 @@
+---
+# Host vars for ci — the throwaway Arch VM of the fresh-install test
+# (ci/fresh-install.sh). Every CI-only difference lives here as a named
+# switch whose default elsewhere is the real behaviour, with its reason.
+
+hostname: ci
+timezone: UTC
+
+extra_pacman_packages: []
+extra_aur_packages: []
+extra_services_enable: []
+
+secureboot_enabled: false   # QEMU boots the VM with SeaBIOS: no EFI, no Secure Boot
