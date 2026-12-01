@@ -1,0 +1,22 @@
+[project]
+name = "arch-config-pyinfra"
+version = "0.1.0"
+description = "pyinfra port of the arch-config Ansible setup"
+requires-python = ">=3.12"
+dependencies = ["pyinfra==3.11.2", "pyyaml"]
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "RUF"]

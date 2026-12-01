@@ -1,2 +1,4 @@
 ci-logs/
 .vm/
+.venv/
+__pycache__/

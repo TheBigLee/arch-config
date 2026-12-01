@@ -1,0 +1,44 @@
+from pathlib import Path
+
+import pytest
+
+from lib.features import enabled_features
+
+
+@pytest.fixture
+def deploys(tmp_path: Path) -> Path:
+    for name in ["50_secureboot", "00_system", "40_paperless_ai", "10_base"]:
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "deploy.py").write_text("")
+    return tmp_path
+
+
+def names(paths):
+    return [p.parent.name for p in paths]
+
+
+def test_order_and_defaults(deploys, monkeypatch):
+    monkeypatch.delenv("PYINFRA_FEATURES", raising=False)
+    assert names(enabled_features(deploys, {})) == ["00_system", "10_base", "50_secureboot"]
+
+
+def test_switch_on_and_off(deploys, monkeypatch):
+    monkeypatch.delenv("PYINFRA_FEATURES", raising=False)
+    data = {"secureboot_enabled": False, "paperless_ai_enabled": True}
+    assert names(enabled_features(deploys, data)) == ["00_system", "10_base", "40_paperless_ai"]
+
+
+def test_env_filter(deploys, monkeypatch):
+    monkeypatch.setenv("PYINFRA_FEATURES", "10_base,00_system")
+    assert names(enabled_features(deploys, {})) == ["00_system", "10_base"]
+
+
+def test_env_filter_keeps_switch(deploys, monkeypatch):
+    monkeypatch.setenv("PYINFRA_FEATURES", "40_paperless_ai")
+    assert names(enabled_features(deploys, {})) == []
+
+
+def test_env_filter_unknown_raises(deploys, monkeypatch):
+    monkeypatch.setenv("PYINFRA_FEATURES", "99_nope")
+    with pytest.raises(ValueError, match="99_nope"):
+        enabled_features(deploys, {})
