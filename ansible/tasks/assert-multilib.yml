@@ -8,6 +8,7 @@
     argv: [pacman-conf, --config, "{{ pacman_conf | default('/etc/pacman.conf') }}", --repo-list]
   register: pacman_repos
   changed_when: false
+  check_mode: false   # read-only; without this, --check skips it and the assert always fails
 
 - name: Check multilib repository is enabled
   ansible.builtin.assert:
