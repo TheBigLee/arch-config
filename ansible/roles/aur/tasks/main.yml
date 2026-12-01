@@ -9,6 +9,15 @@
   changed_when: false
   failed_when: paru_check.rc != 0
 
+# A run killed mid-install (SIGKILL skips `always`) can leave the temporary
+# rule below behind. Remove it first, outside the AUR block, so it also goes
+# when the AUR list is empty; "changed" here means a leftover was found.
+- name: Remove leftover temporary pacman sudo rule
+  become: true
+  ansible.builtin.file:
+    path: /etc/sudoers.d/99-ansible-aur
+    state: absent
+
 # paru runs as the user and calls sudo for pacman itself. Ansible has no TTY
 # to answer that prompt, so grant passwordless pacman only for this step.
 - name: Install AUR packages
@@ -24,6 +33,8 @@
         content: "{{ ansible_facts['user_id'] }} ALL=(root) NOPASSWD: /usr/bin/pacman\n"
         mode: '0440'
         validate: /usr/bin/visudo -cf %s
+      # Added here and removed again in `always`: the system ends unchanged.
+      changed_when: false
 
     - name: Install AUR packages via paru
       ansible.builtin.command:
@@ -65,3 +76,4 @@
       ansible.builtin.file:
         path: /etc/sudoers.d/99-ansible-aur
         state: absent
+      changed_when: false
