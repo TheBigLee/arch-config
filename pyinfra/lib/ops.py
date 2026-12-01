@@ -132,6 +132,11 @@ def unsigned_ukis(verify_output: str) -> list[str]:
     return _UNSIGNED_UKI.findall(verify_output)
 
 
+def assert_multilib(repo_list: str) -> None:
+    if "multilib" not in repo_list.split():
+        raise RuntimeError("multilib repository is not enabled in /etc/pacman.conf")
+
+
 # ---------------------------------------------------------- fact helpers
 
 
@@ -155,6 +160,24 @@ def _stat(path: str) -> tuple[str, str, str] | None:
 
 
 # ------------------------------------------------------------ operations
+
+
+@operation()
+def multilib_enabled():
+    """Fail unless pacman has the multilib repo. Never a change (a
+    python.call would always count as one)."""
+    assert_multilib(_run("pacman-conf --repo-list"))
+    host.noop("multilib is enabled")
+    yield from ()
+
+
+@operation()
+def command_available(command: str, hint: str):
+    """Fail with ``hint`` unless ``command`` is on PATH. Never a change."""
+    if not _run(f"command -v {shlex.quote(command)} || true"):
+        raise RuntimeError(f"{command} is not installed ({hint})")
+    host.noop(f"{command} is available")
+    yield from ()
 
 
 @operation()
@@ -236,14 +259,14 @@ def aur_packages(user: str, packages: list[str], rule_path: str = AUR_RULE):
 
 
 @operation()
-def pkgbuild_package(user: str, name: str, build_dir: str, rule_path: str = AUR_RULE):
-    """Build and install ``name`` from ``build_dir`` when the installed version
+def pkgbuild_package(user: str, package: str, build_dir: str, rule_path: str = AUR_RULE):
+    """Build and install ``package`` from ``build_dir`` when the installed version
     differs from the PKGBUILD's."""
     srcinfo = _run(f"cd {shlex.quote(build_dir)} && makepkg --printsrcinfo", _sudo=False)
     want = srcinfo_version(srcinfo)
-    have = host.get_fact(PacmanPackages).get(name, set())
+    have = host.get_fact(PacmanPackages).get(package, set())
     if want in have:
-        host.noop(f"{name} {want} is installed")
+        host.noop(f"{package} {want} is installed")
         return
     yield pkgbuild_script(user, build_dir, rule_path)
 

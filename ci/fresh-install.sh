@@ -24,10 +24,7 @@ trap '"$here/ci/stop-vm.sh"; cp "$dir/console.log" "$logs/" 2>/dev/null || true'
 "$here/ci/start-vm.sh"
 "$here/ci/check-vm.sh"
 
-# Copy this checkout (tracked files plus .git, like a clone). install.sh then
-# treats it as present, and CONFIG_PULL=0 keeps it from pulling GitHub main.
-{ git -C "$here" ls-files -z; printf '.git\0'; } | tar -C "$here" --null -T - -c \
-  | vm 'mkdir -p ~/arch-config && tar -C ~/arch-config -x'
+"$here/ci/sync-repo.sh"
 
 for run in 1 2; do
   # Run 2 must see the same repos as run 1, or packages released in between

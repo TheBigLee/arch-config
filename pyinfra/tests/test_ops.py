@@ -165,3 +165,13 @@ def test_unsigned_ukis():
         "/efi/EFI/Linux/arch-linux.efi",
         "/efi/EFI/Linux/arch-linux-lts.efi",
     ]
+
+
+def test_assert_multilib():
+    from lib.ops import assert_multilib
+
+    assert_multilib("core\nextra\nmultilib\n")
+    with pytest.raises(
+        RuntimeError, match=r"multilib repository is not enabled in /etc/pacman.conf"
+    ):
+        assert_multilib("core\nextra\nmultilib-testing\n")
