@@ -4,7 +4,7 @@
 set -euo pipefail
 
 CONFIG_REPO="${CONFIG_REPO:-https://github.com/TheBigLee/arch-config}"
-CONFIG_DIR="$HOME/arch-config"
+CONFIG_DIR="${CONFIG_DIR:-$HOME/arch-config}"
 
 # Colors
 RED='\033[0;31m'
@@ -48,7 +48,9 @@ install_chezmoi() {
 }
 
 clone_config() {
-    if [[ -d "$CONFIG_DIR/.git" ]]; then
+    if [[ -d "$CONFIG_DIR/.git" && "${CONFIG_PULL:-1}" == 0 ]]; then
+        info "Config repo already present at $CONFIG_DIR, not pulling (CONFIG_PULL=0)."
+    elif [[ -d "$CONFIG_DIR/.git" ]]; then
         info "Config repo already present at $CONFIG_DIR, pulling latest..."
         git -C "$CONFIG_DIR" pull
     else
@@ -60,7 +62,12 @@ clone_config() {
 run_ansible() {
     info "Running Ansible playbook for host: $(cat /etc/hostname)..."
     cd "$CONFIG_DIR/ansible"
-    ansible-playbook -i inventory setup.yml --limit "$(cat /etc/hostname)" --ask-become-pass
+    local become_args=()
+    # Skip the sudo password prompt only when sudo needs no password (NOPASSWD).
+    # -k ignores credentials cached by the sudo calls above: they belong to
+    # this terminal, and Ansible's workers run without it.
+    sudo -kn true 2>/dev/null || become_args=(--ask-become-pass)
+    ansible-playbook -i inventory setup.yml --limit "$(cat /etc/hostname)" "${become_args[@]}"
 }
 
 main() {
@@ -81,4 +88,7 @@ main() {
     info "Reboot to enter Hyprland via SDDM."
 }
 
-main "$@"
+# Run only when executed, so tests can source the functions.
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    main "$@"
+fi

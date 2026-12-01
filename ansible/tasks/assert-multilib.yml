@@ -1,0 +1,18 @@
+---
+# Fail loudly if [multilib] is not active after "Enable multilib repository":
+# that task only uncomments the stock "#[multilib]" block and silently does
+# nothing when pacman.conf has none, and steam/lib32-* then fail much later
+# with "target not found".
+- name: List pacman repositories
+  ansible.builtin.command:
+    argv: [pacman-conf, --config, "{{ pacman_conf | default('/etc/pacman.conf') }}", --repo-list]
+  register: pacman_repos
+  changed_when: false
+
+- name: Check multilib repository is enabled
+  ansible.builtin.assert:
+    that: "'multilib' in pacman_repos.stdout_lines"
+    fail_msg: >-
+      multilib repository is not enabled in {{ pacman_conf | default('/etc/pacman.conf') }}
+      (it has no "#[multilib]" block to uncomment); add a [multilib] section
+    quiet: true

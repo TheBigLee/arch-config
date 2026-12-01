@@ -18,6 +18,10 @@
         regexp: '^#(\[multilib\])\n#(Include = /etc/pacman.d/mirrorlist)'
         replace: '\1\n\2'
 
+    - name: Check multilib
+      tags: [always]
+      ansible.builtin.import_tasks: tasks/assert-multilib.yml
+
     # Sync and upgrade together: syncing alone (pacman -Sy) and then
     # installing packages is a partial upgrade and breaks shared libraries.
     - name: Upgrade system
@@ -34,6 +38,8 @@
     - role: paperless_ai
       tags: [paperless_ai]
       when: paperless_ai_enabled | default(false)
-    - { role: secureboot, tags: [secureboot] }
+    - role: secureboot
+      tags: [secureboot]
+      when: secureboot_enabled | default(true)
     - { role: desktop, tags: [desktop] }
     - { role: chezmoi, tags: [chezmoi] }

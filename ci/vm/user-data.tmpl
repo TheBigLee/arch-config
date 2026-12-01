@@ -1,0 +1,19 @@
+#cloud-config
+# Seed for the CI VM (ci/start-vm.sh fills in @SSH_PUBKEY@).
+# Leaves the machine the way pre-install.sh would: user ci in wheel, sudo.
+hostname: ci
+users:
+  - name: ci
+    groups: [wheel]
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    shell: /bin/bash
+    lock_passwd: true
+    ssh_authorized_keys:
+      - "@SSH_PUBKEY@"
+growpart:
+  mode: auto
+  devices: ["/"]
+resize_rootfs: true
+runcmd:
+  # A user manager and session bus for ci, as after a login.
+  - [loginctl, enable-linger, ci]
