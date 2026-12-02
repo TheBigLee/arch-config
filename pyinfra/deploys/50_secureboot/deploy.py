@@ -1,7 +1,7 @@
 """Enroll custom Secure Boot keys with sbctl and sign the UKIs (Ansible role: secureboot).
 
-UNTESTED BY CI: the CI VM boots without EFI (secureboot_enabled: false).
-Review before running on hardware.
+Tested by ci/iso-install.sh (UEFI VM, OVMF in Setup Mode, host ci-uefi):
+enrollment, enforcement after reboot, and re-signing after a kernel reinstall.
 
 Prerequisite (pre-install.sh): UKIs exist at /efi/EFI/Linux/*.efi.
 Afterwards: enable Secure Boot in the UEFI firmware setup. Re-signing after

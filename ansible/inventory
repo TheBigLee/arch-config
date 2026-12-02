@@ -8,6 +8,7 @@ Thor     ansible_connection=local
 [laptops]
 Freya    ansible_connection=local
 
-# Throwaway CI VM (see ci/ and .github/workflows/fresh-install.yml)
+# Throwaway CI VMs (see ci/ and .github/workflows/{fresh,iso}-install.yml)
 [ci_vms]
 ci       ansible_connection=local
+ci-uefi  ansible_connection=local

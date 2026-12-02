@@ -22,6 +22,16 @@
 #   mount /dev/<LVM_VG>/home /mnt/home
 #   mount /dev/<efi-part> /mnt/efi     ← note: /efi not /boot
 #
+# Then run it (NEW_HOSTNAME is required; bash sets $HOSTNAME itself, so the
+# script never reads that):
+#
+#   NEW_HOSTNAME=Thor bash pre-install.sh
+#
+# Optional, for unattended runs (ci/iso-install.sh):
+#   ROOT_PASSWORD, USER_PASSWORD  set with chpasswd instead of prompting
+#   KERNEL_CMDLINE_EXTRA          appended to /etc/kernel/cmdline
+#                                 (e.g. console=ttyS0,115200 for a serial console)
+#
 # What this script does:
 #   - pacstrap base system into /mnt
 #   - genfstab
@@ -52,11 +62,12 @@ LVM_ROOT_LV="${LVM_ROOT_LV:-root}"
 # Optional swap LV — skipped if /dev/<LVM_VG>/<LVM_SWAP_LV> does not exist
 LVM_SWAP_LV="${LVM_SWAP_LV:-swap}"
 
-# System configuration
-HOSTNAME="${HOSTNAME:-Thor}"
+# System configuration (NEW_HOSTNAME has no default, see the header)
+NEW_HOSTNAME="${NEW_HOSTNAME:-}"
 USERNAME="${USERNAME:-bigli}"
 TIMEZONE="${TIMEZONE:-Europe/Zurich}"
 LOCALE="${LOCALE:-en_US.UTF-8}"
+KERNEL_CMDLINE_EXTRA="${KERNEL_CMDLINE_EXTRA:-}"
 
 # Config repo — cloned for the new user so install.sh is ready after reboot
 CONFIG_REPO="${CONFIG_REPO:-https://github.com/TheBigLee/arch-config.git}"
@@ -72,6 +83,8 @@ error() { echo -e "${RED}[ERROR]${NC} $*" >&2; exit 1; }
 # Preflight checks
 # ------------------------------------------------------------------------------
 
+[[ -n "$NEW_HOSTNAME" ]] \
+    || error "Set NEW_HOSTNAME (bash's own \$HOSTNAME is the live ISO's name): NEW_HOSTNAME=Thor bash pre-install.sh"
 [[ $EUID -eq 0 ]] || error "Run this script as root (from the Arch ISO)."
 
 [[ -b "$LUKS_PART" ]] \
@@ -101,7 +114,7 @@ info "LUKS partition : $LUKS_PART  (UUID: $LUKS_UUID)"
 info "LUKS mapper    : /dev/mapper/$LUKS_MAPPER"
 info "LVM root       : /dev/$LVM_VG/$LVM_ROOT_LV"
 info "EFI partition  : $EFI_PART  (disk: $EFI_DISK, part: $EFI_PART_NUM)"
-info "Hostname       : $HOSTNAME"
+info "Hostname       : $NEW_HOSTNAME"
 info "Username       : $USERNAME"
 info "Timezone       : $TIMEZONE"
 echo
@@ -140,13 +153,13 @@ genfstab -U /mnt >> /mnt/etc/fstab
 info "Entering chroot to configure system..."
 
 arch-chroot /mnt /bin/bash -s \
-    "$HOSTNAME" "$USERNAME" "$TIMEZONE" "$LOCALE" \
+    "$NEW_HOSTNAME" "$USERNAME" "$TIMEZONE" "$LOCALE" \
     "$LUKS_UUID" "$LUKS_MAPPER" "$LVM_VG" "$LVM_ROOT_LV" \
     "$EFI_DISK" "$EFI_PART_NUM" \
-    "$CONFIG_REPO" \
+    "$CONFIG_REPO" "$KERNEL_CMDLINE_EXTRA" \
 << 'CHROOT'
 
-HOSTNAME="$1"
+NEW_HOSTNAME="$1"
 USERNAME="$2"
 TIMEZONE="$3"
 LOCALE="$4"
@@ -157,6 +170,7 @@ LVM_ROOT_LV="$8"
 EFI_DISK="$9"
 EFI_PART_NUM="${10}"
 CONFIG_REPO="${11}"
+KERNEL_CMDLINE_EXTRA="${12}"
 
 set -euo pipefail
 trap 'echo "[ERROR] chroot script failed at line $LINENO (exit $?)" >&2' ERR
@@ -174,14 +188,14 @@ echo "LANG=${LOCALE}" > /etc/locale.conf
 echo "KEYMAP=de_CH-latin1" > /etc/vconsole.conf
 
 # Hostname
-echo "$HOSTNAME" > /etc/hostname
-printf '\n127.0.1.1\t%s\n' "$HOSTNAME" >> /etc/hosts
+echo "$NEW_HOSTNAME" > /etc/hostname
+printf '\n127.0.1.1\t%s\n' "$NEW_HOSTNAME" >> /etc/hosts
 
 # Kernel cmdline — embedded into the UKI by mkinitcpio
 # rd.luks.name=<uuid>=<name> identifies the device and sets the mapper name
 mkdir -p /etc/kernel
 cat > /etc/kernel/cmdline << EOF
-rd.luks.name=${LUKS_UUID}=${LUKS_MAPPER} root=/dev/mapper/${LVM_VG}-${LVM_ROOT_LV} rw quiet splash loglevel=3
+rd.luks.name=${LUKS_UUID}=${LUKS_MAPPER} root=/dev/mapper/${LVM_VG}-${LVM_ROOT_LV} rw quiet splash loglevel=3${KERNEL_CMDLINE_EXTRA:+ $KERNEL_CMDLINE_EXTRA}
 EOF
 
 # mkinitcpio hooks: systemd base, sd-encrypt unlocks LUKS, lvm2 provides binaries
@@ -221,18 +235,20 @@ while IFS= read -r bootnum; do
     efibootmgr --delete-bootnum --bootnum "$bootnum"
 done < <(efibootmgr | grep -E '^\*?Boot[0-9A-F]{4}' | grep -E '"Arch Linux( \(fallback\))?"\s*$' | grep -oP '(?<=Boot)[0-9A-F]{4}')
 
-efibootmgr --create \
-    --disk "$EFI_DISK" \
-    --part "$EFI_PART_NUM" \
-    --label "Arch Linux" \
-    --loader 'EFI\Linux\arch-linux.efi' \
-    --unicode
-
+# --create puts each new entry first in BootOrder: create the fallback first,
+# so the primary UKI, created last, is the one the firmware boots.
 efibootmgr --create \
     --disk "$EFI_DISK" \
     --part "$EFI_PART_NUM" \
     --label "Arch Linux (fallback)" \
     --loader 'EFI\Linux\arch-linux-fallback.efi' \
+    --unicode
+
+efibootmgr --create \
+    --disk "$EFI_DISK" \
+    --part "$EFI_PART_NUM" \
+    --label "Arch Linux" \
+    --loader 'EFI\Linux\arch-linux.efi' \
     --unicode
 
 # UKI rebuilds on kernel/firmware/microcode/module updates are handled by
@@ -263,11 +279,21 @@ echo ""
 echo "Chroot configuration complete."
 CHROOT
 
-info "Set root password:"
-arch-chroot /mnt passwd
+if [[ -n "${ROOT_PASSWORD:-}" ]]; then
+    info "Setting root password from ROOT_PASSWORD..."
+    printf 'root:%s\n' "$ROOT_PASSWORD" | arch-chroot /mnt chpasswd
+else
+    info "Set root password:"
+    arch-chroot /mnt passwd
+fi
 
-info "Set password for $USERNAME:"
-arch-chroot /mnt passwd "$USERNAME"
+if [[ -n "${USER_PASSWORD:-}" ]]; then
+    info "Setting password for $USERNAME from USER_PASSWORD..."
+    printf '%s:%s\n' "$USERNAME" "$USER_PASSWORD" | arch-chroot /mnt chpasswd
+else
+    info "Set password for $USERNAME:"
+    arch-chroot /mnt passwd "$USERNAME"
+fi
 
 # ------------------------------------------------------------------------------
 # Done

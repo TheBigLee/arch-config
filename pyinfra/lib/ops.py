@@ -352,7 +352,7 @@ def git_pinned(src: str, dest: str, commit: str):
 def secureboot_enroll_and_sign():
     """Enroll custom Secure Boot keys (only while the firmware is in Setup
     Mode) and sign every unsigned UKI, as the Ansible secureboot role does.
-    UNTESTED BY CI: the CI VM has no EFI. Review before running on hardware."""
+    Tested by ci/iso-install.sh (UEFI VM, OVMF in Setup Mode)."""
     status = json.loads(_run("sbctl status --json"))
     if status.get("setup_mode"):
         if _run("test -e /var/lib/sbctl/keys/db/db.key && echo y || true") == "":

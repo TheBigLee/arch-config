@@ -10,7 +10,7 @@ extra_pacman_packages: []
 extra_aur_packages: []
 extra_services_enable: []
 
-secureboot_enabled: false   # QEMU boots the VM with SeaBIOS: no EFI, no Secure Boot
+secureboot_enabled: false   # SeaBIOS VM, no EFI; Secure Boot is tested by host ci-uefi
 
 # pyinfra only (deploys/80_t3_code). The VM is not on a tailnet and has no
 # 1Password, so no HTTPS (Caddy + lego).

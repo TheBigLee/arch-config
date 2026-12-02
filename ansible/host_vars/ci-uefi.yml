@@ -1,0 +1,19 @@
+---
+# Host vars for ci-uefi — the UEFI VM of the ISO install test
+# (ci/iso-install.sh): installed from the Arch ISO by pre-install.sh, with
+# LUKS, UKIs and OVMF Secure Boot firmware in Setup Mode. Same switches as
+# ci.yml except Secure Boot, which is what this job is for.
+
+hostname: ci-uefi
+timezone: UTC
+
+extra_pacman_packages: []
+extra_aur_packages: []
+extra_services_enable: []
+
+secureboot_enabled: true    # OVMF secboot firmware, keys enrolled by sbctl
+
+# pyinfra only (deploys/80_t3_code). The VM is not on a tailnet and has no
+# 1Password, so no HTTPS (Caddy + lego).
+t3_code_enabled: true
+t3_code_https: false

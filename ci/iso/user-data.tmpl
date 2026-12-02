@@ -1,0 +1,7 @@
+#cloud-config
+# Seed for the Arch ISO live environment (ci/start-iso-vm.sh fills in
+# @SSH_PUBKEY@): only SSH access as root, which is how the ISO is used.
+users:
+  - name: root
+    ssh_authorized_keys:
+      - "@SSH_PUBKEY@"
