@@ -11,7 +11,7 @@ else echo "FAIL: ci host:"; tail -5 "$tmp/ci.txt"; fail=1; fi
 # conditional and the switch evaluates to false only for ci.
 grep -A2 'role: secureboot' setup.yml | grep -q 'when: secureboot_enabled | default(true)' \
   && echo "PASS: secureboot role gated on secureboot_enabled" || { echo "FAIL: secureboot role not gated"; fail=1; }
-for h in ci:false Freya:true Thor:true; do
+for h in ci:false ci-uefi:true Freya:true Thor:true; do
   got="$(ansible -i inventory "${h%%:*}" -m ansible.builtin.debug -a 'msg={{ secureboot_enabled | default(true) }}' 2>&1 | grep -o '"msg": [a-zA-Z]*' | awk '{print $2}')"
   [[ "$got" == "${h##*:}" ]] && echo "PASS: ${h%%:*} secureboot_enabled=$got" || { echo "FAIL: ${h%%:*} secureboot_enabled=$got"; fail=1; }
 done

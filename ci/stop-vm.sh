@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Stop the CI VM started by ci/start-vm.sh, if it is running. Safe to repeat.
+# Stop the CI VM started by ci/start-vm.sh (or ci/start-iso-vm.sh, with
+# CI_VM_PIDFILE=iso-qemu.pid), if it is running. Safe to repeat.
 set -uo pipefail
 dir="${CI_VM_DIR:-$HOME/.cache/arch-config-ci}"
-pidfile="$dir/qemu.pid"
+pidfile="$dir/${CI_VM_PIDFILE:-qemu.pid}"
 [[ -f "$pidfile" ]] || exit 0
 pid="$(cat "$pidfile")"
 # Only kill our own QEMU, never a reused PID.
