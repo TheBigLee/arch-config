@@ -258,11 +258,17 @@ things earlier steps create, so always use `-y` there (`install.sh` does).
   `uv run pytest`.
 - `80_t3_code` (pyinfra only; on for Freya and Thor): the
   [T3 Code](https://t3.codes) server as a user service on `127.0.0.1:3773`,
-  published only on the tailnet with `tailscale serve` at
-  `http://<host>.vpn.bigli.io:3773`. Plain HTTP because the Headscale server
-  issues no HTTPS certificates; WireGuard encrypts it. Never Funnel or T3
-  Connect. Afterwards, once per machine: sign in to an agent (e.g.
-  `claude auth login`) and pair devices with `t3 pair`.
+  served over HTTPS on the tailnet only at `https://<host>.vpn.bigli.io:3773`.
+  Caddy binds port 3773 of the tailnet IPs and proxies to T3. Headscale cannot
+  issue certificates, so lego gets one from Let's Encrypt by DNS-01 at deSEC
+  (`t3-code-cert.timer` renews it). The deSEC token comes from 1Password
+  (`t3_code_desec_token_op_ref`, read with `op` when `/etc/lego/desec-token`
+  is missing; delete that file to rotate it), so `op` must be signed in on the
+  first run. Never Funnel or T3 Connect. Afterwards, once per machine: sign in
+  to an agent (e.g. `claude auth login`) and pair devices with `t3 pair`. To
+  let agents on one machine work on another, turn on Settings → Labs → Linked
+  environments on both and run
+  `t3 environment link https://<other>.vpn.bigli.io:3773 --pairing-code <code>`.
 
 ## Repository structure
 

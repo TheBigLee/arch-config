@@ -1,20 +1,22 @@
 """T3 Code server, reachable only inside the tailnet (pyinfra only, no Ansible role).
 
-The server listens on 127.0.0.1 only; `tailscale serve` publishes it on the
-tailnet as http://<host>.<magicdns-domain>:3773 (e.g. http://freya.vpn.bigli.io:3773).
-Plain HTTP because the Headscale control server issues no HTTPS certificates;
-WireGuard encrypts the traffic. Never Funnel, never T3 Connect (t3's cloud
-relay). Pair devices with `t3 pair` and open the pairing URL on the device.
+The server listens on 127.0.0.1:3773 only. Caddy serves it over HTTPS on port
+3773 of the tailnet IPs, as https://<host>.<tailnet_domain>:3773 (e.g.
+https://thor.vpn.bigli.io:3773), with a Let's Encrypt certificate that lego
+gets by DNS-01 at deSEC (Headscale cannot issue certificates). See
+lib/t3_https.py. Never Funnel, never T3 Connect (t3's cloud relay). Pair
+devices with `t3 pair` and open the pairing URL on the device.
 """
 
 import shlex
 
 from pyinfra import host
 from pyinfra.facts.server import Home, User
-from pyinfra.operations import files, systemd
+from pyinfra.operations import files, pacman, server, systemd
 from pyinfra.operations.util import any_changed
 
-from lib.ops import command_unless_exists, tailscale_serve, validated_file
+from lib import t3_https as tls
+from lib.ops import _run, command_unless_exists, tailscale_serve_off, validated_file
 
 # renovate: datasource=github-releases depName=pingdotgg/t3code
 T3_VERSION = "0.1.13"
@@ -59,7 +61,7 @@ unit = validated_file(
     name="Install t3-code user service",
     path=f"{home}/.config/systemd/user/t3-code.service",
     content=f"""[Unit]
-Description=T3 Code server (127.0.0.1 only; tailnet access via tailscale serve)
+Description=T3 Code server (127.0.0.1 only; tailnet access via Caddy)
 After=network-online.target
 
 [Service]
@@ -99,10 +101,121 @@ systemd.service(
     _if=any_changed(unit, version_link),
 )
 
-if d.get("t3_code_tailscale_serve", True):
-    tailscale_serve(
-        name="Publish t3-code on the tailnet (tailnet only)",
-        port=PORT,
-        target=f"http://127.0.0.1:{PORT}",
-        _sudo=True,
+if d.get("t3_code_https", True):
+    root = {"_sudo": True}
+    domain = f"{d.hostname.lower()}.{d.tailnet_domain}"
+    ips = [ip for flag in ("-4", "-6") if (ip := _run(f"tailscale ip {flag} 2>/dev/null || true"))]
+
+    pacman.packages(name="Install Caddy and lego", packages=["caddy", "lego"], **root)
+
+    # deSEC token for DNS-01, from 1Password. Read as the user (op runs in the
+    # user's session), then moved into a root-only file. Only when missing:
+    # delete the file to rotate the token.
+    files.directory(name="Create /etc/lego", path="/etc/lego", mode="0755", **root)
+    files.directory(name=f"Create {tls.LEGO_PATH}", path=tls.LEGO_PATH, mode="0700", **root)
+    if not _run(f"test -e {tls.TOKEN_FILE} && echo y || true"):
+        staged = f"/run/user/{_run('id -u')}/desec-token"
+        ref = shlex.quote(d.t3_code_desec_token_op_ref)
+        server.shell(
+            name="Read the deSEC token from 1Password",
+            commands=[f"umask 077; op read --no-newline {ref} > {staged}"],
+        )
+        server.shell(
+            name=f"Install {tls.TOKEN_FILE}",
+            commands=[
+                f"install -m 0600 -o root -g root {staged} {tls.TOKEN_FILE} && rm -f {staged}"
+            ],
+            **root,
+        )
+
+    files.directory(
+        name="Create /usr/local/lib/arch-config",
+        path="/usr/local/lib/arch-config",
+        mode="0755",
+        **root,
+    )
+    hook = validated_file(
+        name="Install certificate deploy hook",
+        path=tls.DEPLOY_HOOK,
+        content=tls.cert_deploy_script(domain),
+        mode="0755",
+        **root,
+    )
+    cert_units = [
+        validated_file(
+            name=f"Install {tls.CERT_UNIT}.service",
+            path=f"/etc/systemd/system/{tls.CERT_UNIT}.service",
+            content=tls.cert_service(domain),
+            mode="0644",
+            **root,
+        ),
+        validated_file(
+            name=f"Install {tls.CERT_UNIT}.timer",
+            path=f"/etc/systemd/system/{tls.CERT_UNIT}.timer",
+            content=tls.cert_timer(),
+            mode="0644",
+            **root,
+        ),
+    ]
+    files.directory(
+        name="Create caddy.service.d",
+        path="/etc/systemd/system/caddy.service.d",
+        mode="0755",
+        **root,
+    )
+    dropin = validated_file(
+        name="Start Caddy after tailscaled",
+        path="/etc/systemd/system/caddy.service.d/tailnet.conf",
+        content=tls.caddy_dropin(),
+        mode="0644",
+        **root,
+    )
+    systemd.daemon_reload(
+        name="Reload systemd after a unit change", _if=any_changed(*cert_units, dropin), **root
+    )
+    # First certificate. Afterwards the timer renews it when due (lego 5's
+    # `run` obtains or renews) and the hook copies it to Caddy.
+    command_unless_exists(
+        name=f"Obtain the certificate for {domain}",
+        path=f"{tls.TLS_DIR}/{domain}.crt",
+        command=f"systemctl start {tls.CERT_UNIT}.service && {tls.DEPLOY_HOOK}",
+        **root,
+    )
+    systemd.service(
+        name=f"Enable {tls.CERT_UNIT}.timer",
+        service=f"{tls.CERT_UNIT}.timer",
+        running=True,
+        enabled=True,
+        **root,
+    )
+
+    # The earlier `tailscale serve` on the port would hold it on the tailnet IPs.
+    tailscale_serve_off(name=f"Remove tailscale serve on :{PORT}", port=PORT, **root)
+
+    caddy_config = [
+        validated_file(
+            name="Configure Caddy (no default site)",
+            path="/etc/caddy/Caddyfile",
+            content=tls.caddyfile_main(),
+            mode="0644",
+            **root,
+        ),
+        validated_file(
+            name="Configure Caddy site for T3 Code",
+            path="/etc/caddy/conf.d/t3-code.caddy",
+            content=tls.caddy_site(domain, ips, PORT, f"127.0.0.1:{PORT}"),
+            mode="0644",
+            validate="caddy validate --adapter caddyfile --config %s",
+            **root,
+        ),
+    ]
+    systemd.service(
+        name="Enable and start Caddy", service="caddy", running=True, enabled=True, **root
+    )
+    systemd.service(
+        name="Reload Caddy after a change",
+        service="caddy",
+        reloaded=True,
+        _if=any_changed(*caddy_config, hook),
+        **root,
     )

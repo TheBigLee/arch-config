@@ -287,6 +287,13 @@ keyboard_layout: ch
 
 chezmoi_repo: https://github.com/TheBigLee/dot-chezmoi
 
+# pyinfra only (deploys/80_t3_code): HTTPS for T3 Code at
+# https://<hostname>.<tailnet_domain>:3773 (Headscale MagicDNS base_domain).
+tailnet_domain: vpn.bigli.io
+# deSEC API token for DNS-01, read with `op read` when /etc/lego/desec-token
+# is missing. Scope it to TXT records under vpn.bigli.io.
+t3_code_desec_token_op_ref: "op://TODO"
+
 zellij_autolock_version: "0.2.2"
 
 # No default — must be set in host_vars/<hostname>.yml
