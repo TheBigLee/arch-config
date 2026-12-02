@@ -278,44 +278,98 @@ def test_paperless_daemon_reload_only_on_change():
     assert "_if" in {k.arg for k in reloads[0].keywords}
 
 
-SERVE_STATUS = """{
+FUNNEL_STATUS = """{
   "TCP": {"3773": {"HTTP": true}},
-  "Web": {"freya.vpn.bigli.io:3773": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:3773"}}}}
+  "Web": {"freya.vpn.bigli.io:3773": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:3773"}}}},
+  "AllowFunnel": {"freya.vpn.bigli.io:3773": true}
 }"""
-
-
-@pytest.mark.parametrize(
-    ("status", "expected"),
-    [
-        (SERVE_STATUS, True),
-        ("{}", False),
-        ("", False),
-        (SERVE_STATUS.replace("127.0.0.1:3773", "127.0.0.1:3000"), False),
-        (SERVE_STATUS.replace("ts.net:3773", "ts.net:8443").replace("io:3773", "io:8443"), False),
-        # Funnel exposes it to the internet: never count that as configured.
-        (SERVE_STATUS[:-2] + ',\n  "AllowFunnel": {"freya.vpn.bigli.io:3773": true}\n}', False),
-    ],
-)
-def test_tailscale_serve_configured(status, expected):
-    from lib.ops import tailscale_serve_configured
-
-    assert tailscale_serve_configured(status, 3773, "http://127.0.0.1:3773") is expected
 
 
 def test_tailscale_funnel_on():
     from lib.ops import tailscale_funnel_on
 
-    funnel = SERVE_STATUS[:-2] + ',\n  "AllowFunnel": {"freya.vpn.bigli.io:3773": true}\n}'
-    assert tailscale_funnel_on(funnel, 3773) is True
-    assert tailscale_funnel_on(SERVE_STATUS, 3773) is False
+    assert tailscale_funnel_on(FUNNEL_STATUS, 3773) is True
+    assert tailscale_funnel_on(FUNNEL_STATUS, 8443) is False
     assert tailscale_funnel_on("", 3773) is False
 
 
-def test_tailscale_serve_command_is_plain_http():
-    # Headscale has no HTTPS certificates (tailscale serve --https fails with
-    # 501), so the tailnet endpoint is plain HTTP; WireGuard encrypts it.
-    from lib.ops import tailscale_serve_command
+# ---------------------------------------------------------------- t3 https
 
-    assert tailscale_serve_command(3773, "http://127.0.0.1:3773") == (
-        "tailscale serve --bg --http=3773 http://127.0.0.1:3773"
+T3_DOMAIN = "thor.vpn.bigli.io"
+
+
+def test_caddyfile_main_has_no_default_site():
+    # The package default serves a file server on :80 of every interface.
+    from lib.t3_https import caddyfile_main
+
+    text = caddyfile_main()
+    assert "http://" not in text
+    assert "file_server" not in text
+    assert 'admin "unix//run/caddy/admin.socket"' in text
+    assert "auto_https disable_redirects" in text
+    assert text.rstrip().endswith("import /etc/caddy/conf.d/*")
+
+
+def test_caddy_site_binds_tailnet_ips_only():
+    from lib.t3_https import caddy_site
+
+    text = caddy_site(T3_DOMAIN, ["100.64.0.4", "fd7a:115c:a1e0::4"], 3773, "127.0.0.1:3773")
+    assert text.splitlines()[1] == "https://thor.vpn.bigli.io:3773 {"
+    assert "\tbind 100.64.0.4 fd7a:115c:a1e0::4\n" in text
+    assert (
+        "\ttls /etc/caddy/tls/thor.vpn.bigli.io.crt /etc/caddy/tls/thor.vpn.bigli.io.key\n" in text
     )
+    assert "\treverse_proxy 127.0.0.1:3773\n" in text
+
+
+def test_caddy_site_refuses_without_tailnet_ips():
+    # Without a bind line Caddy would listen on every interface.
+    from lib.t3_https import caddy_site
+
+    with pytest.raises(ValueError):
+        caddy_site(T3_DOMAIN, [], 3773, "127.0.0.1:3773")
+
+
+def test_cert_deploy_script_key_readable_by_caddy_only():
+    from lib.t3_https import cert_deploy_script
+
+    text = cert_deploy_script(T3_DOMAIN)
+    assert (
+        "install -m 0640 -o root -g caddy /var/lib/lego/certificates/thor.vpn.bigli.io.key"
+        " /etc/caddy/tls/thor.vpn.bigli.io.key" in text
+    )
+    assert "set -eu" in text
+
+
+def test_cert_service_uses_lego5_run_with_token_file():
+    from lib.t3_https import cert_service
+
+    text = cert_service(T3_DOMAIN)
+    assert "Environment=DESEC_TOKEN_FILE=/etc/lego/desec-token\n" in text
+    assert (
+        "ExecStart=/usr/bin/lego run --accept-tos --dns desec --domains thor.vpn.bigli.io"
+        " --dns.resolvers ns1.desec.io:53 --dns.resolvers ns2.desec.org:53"
+        " --dns.propagation.wait 3m"
+        " --path /var/lib/lego --deploy-hook /usr/local/lib/arch-config/t3-code-cert-deploy\n"
+    ) in text
+    assert "DESEC_TOKEN=" not in text
+
+
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [
+        ("", []),
+        ("{}", []),
+        (
+            '{"TCP": {"3773": {"HTTP": true}}, "Web": {"thor.vpn.bigli.io:3773":'
+            ' {"Handlers": {"/": {"Proxy": "http://127.0.0.1:3773"}}}}}',
+            ["tailscale serve --http=3773 off"],
+        ),
+        ('{"TCP": {"3773": {"TCPForward": "127.0.0.1:3773"}}}', ["tailscale serve --tcp=3773 off"]),
+        ('{"TCP": {"8443": {"TCPForward": "127.0.0.1:8443"}}}', []),
+    ],
+)
+def test_tailscale_serve_off_commands(status, expected):
+    from lib.t3_https import tailscale_serve_off_commands
+
+    assert tailscale_serve_off_commands(status, 3773) == expected

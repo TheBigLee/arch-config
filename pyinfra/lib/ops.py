@@ -19,6 +19,8 @@ from pyinfra.api.exceptions import OperationError
 from pyinfra.facts.pacman import PacmanPackages
 from pyinfra.facts.server import Command, Locales
 
+from lib.t3_https import tailscale_serve_off_commands
+
 VISUDO = "/usr/bin/visudo -cf %s"
 AUR_RULE = "/etc/sudoers.d/99-ansible-aur"
 
@@ -177,24 +179,6 @@ def tailscale_funnel_on(status_json: str, port: int) -> bool:
     access) on ``port`` for any host name."""
     funnel = _serve_status(status_json).get("AllowFunnel") or {}
     return any(k.endswith(f":{port}") and v for k, v in funnel.items())
-
-
-def tailscale_serve_command(port: int, target: str) -> str:
-    """Plain HTTP on the tailnet: the Headscale control server issues no HTTPS
-    certificates (`--https` fails with 501). WireGuard encrypts the traffic."""
-    return f"tailscale serve --bg --http={int(port)} {shlex.quote(target)}"
-
-
-def tailscale_serve_configured(status_json: str, port: int, target: str) -> bool:
-    """True when the tailnet endpoint on ``port`` proxies "/" to ``target``, without Funnel."""
-    if tailscale_funnel_on(status_json, port):
-        return False
-    web = _serve_status(status_json).get("Web") or {}
-    return any(
-        host_port.endswith(f":{port}")
-        and ((cfg.get("Handlers") or {}).get("/") or {}).get("Proxy") == target
-        for host_port, cfg in web.items()
-    )
 
 
 def assert_multilib(repo_list: str) -> None:
@@ -407,19 +391,20 @@ def secureboot_verified():
 
 
 @operation()
-def tailscale_serve(port: int, target: str):
-    """Publish ``target`` on ``port`` inside the tailnet only (`tailscale
-    serve`; never Funnel). Fails when Funnel is on for the port."""
+def tailscale_serve_off(port: int):
+    """Remove any `tailscale serve` config on ``port``. Fails when Funnel is
+    on for the port: that was public, so a person should look at it."""
     status = _run("tailscale serve status --json 2>/dev/null || true")
     if tailscale_funnel_on(status, port):
         raise OperationError(
             f"tailscale funnel is on for :{port}, which makes it public; "
             f"turn it off with: tailscale funnel {port} off"
         )
-    if tailscale_serve_configured(status, port, target):
-        host.noop(f"tailnet :{port} -> {target}")
+    commands = tailscale_serve_off_commands(status, port)
+    if not commands:
+        host.noop(f"no tailscale serve on :{port}")
         return
-    yield tailscale_serve_command(port, target)
+    yield from commands
 
 
 @operation()
