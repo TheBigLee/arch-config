@@ -34,5 +34,12 @@ grep -q 'arch-chroot /mnt passwd$' "$script" && grep -q 'arch-chroot /mnt passwd
   && pass "interactive passwd prompts kept" || failed "interactive passwd prompts gone"
 grep -q 'arch-chroot /mnt chpasswd' "$script" && pass "chpasswd used" || failed "no chpasswd"
 
+# efibootmgr --create puts each new entry first in BootOrder, so the entry
+# created last is the one the firmware boots: that must be the primary UKI.
+fb="$(grep -n -- "--label \"Arch Linux (fallback)\"" "$script" | cut -d: -f1)"
+pr="$(grep -n -- "--label \"Arch Linux\" " "$script" | cut -d: -f1)"
+[[ -n "$fb" && -n "$pr" && "$fb" -lt "$pr" ]] \
+  && pass "primary boot entry created last (boots first)" || failed "fallback entry created after the primary (line $fb vs $pr): firmware boots the fallback"
+
 bash -n "$script" && pass "syntax" || failed "syntax"
 exit $fail

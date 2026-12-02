@@ -235,18 +235,20 @@ while IFS= read -r bootnum; do
     efibootmgr --delete-bootnum --bootnum "$bootnum"
 done < <(efibootmgr | grep -E '^\*?Boot[0-9A-F]{4}' | grep -E '"Arch Linux( \(fallback\))?"\s*$' | grep -oP '(?<=Boot)[0-9A-F]{4}')
 
-efibootmgr --create \
-    --disk "$EFI_DISK" \
-    --part "$EFI_PART_NUM" \
-    --label "Arch Linux" \
-    --loader 'EFI\Linux\arch-linux.efi' \
-    --unicode
-
+# --create puts each new entry first in BootOrder: create the fallback first,
+# so the primary UKI, created last, is the one the firmware boots.
 efibootmgr --create \
     --disk "$EFI_DISK" \
     --part "$EFI_PART_NUM" \
     --label "Arch Linux (fallback)" \
     --loader 'EFI\Linux\arch-linux-fallback.efi' \
+    --unicode
+
+efibootmgr --create \
+    --disk "$EFI_DISK" \
+    --part "$EFI_PART_NUM" \
+    --label "Arch Linux" \
+    --loader 'EFI\Linux\arch-linux.efi' \
     --unicode
 
 # UKI rebuilds on kernel/firmware/microcode/module updates are handled by
