@@ -15,6 +15,10 @@ TOKEN_FILE = "/etc/lego/desec-token"
 TLS_DIR = "/etc/caddy/tls"
 DEPLOY_HOOK = "/usr/local/lib/arch-config/t3-code-cert-deploy"
 CERT_UNIT = "t3-code-cert"
+# lego checks that the TXT record has propagated. The system resolver is
+# MagicDNS (100.100.100.100), which answers the whole tailnet domain itself
+# and returns NXDOMAIN for public records there, so ask deSEC directly.
+DNS_RESOLVERS = ("ns1.desec.io:53", "ns2.desec.org:53")
 
 
 def caddyfile_main() -> str:
@@ -79,7 +83,8 @@ def cert_service(domain: str) -> str:
         "Type=oneshot\n"
         f"Environment=DESEC_TOKEN_FILE={TOKEN_FILE}\n"
         f"ExecStart=/usr/bin/lego run --accept-tos --dns desec --domains {domain}"
-        f" --path {LEGO_PATH} --deploy-hook {DEPLOY_HOOK}\n"
+        + "".join(f" --dns.resolvers {r}" for r in DNS_RESOLVERS)
+        + f" --path {LEGO_PATH} --deploy-hook {DEPLOY_HOOK}\n"
     )
 
 

@@ -348,6 +348,7 @@ def test_cert_service_uses_lego5_run_with_token_file():
     assert "Environment=DESEC_TOKEN_FILE=/etc/lego/desec-token\n" in text
     assert (
         "ExecStart=/usr/bin/lego run --accept-tos --dns desec --domains thor.vpn.bigli.io"
+        " --dns.resolvers ns1.desec.io:53 --dns.resolvers ns2.desec.org:53"
         " --path /var/lib/lego --deploy-hook /usr/local/lib/arch-config/t3-code-cert-deploy\n"
     ) in text
     assert "DESEC_TOKEN=" not in text
