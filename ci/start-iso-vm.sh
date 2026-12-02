@@ -14,13 +14,13 @@
 # The serial console is a unix socket (type with ci/iso/serial-send.sh) and
 # is logged to $CI_VM_DIR/iso-console.log.
 # env: CI_VM_DIR, VM_SSH_PORT (2223), VM_MEM (8G), VM_CPUS (nproc, max 4),
-#      VM_DISK (50G), ISO_URL_BASE
+#      VM_DISK (60G), ISO_URL_BASE
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/iso/env.sh"
 mem="${VM_MEM:-8G}"
 cpus="${VM_CPUS:-$(( $(nproc) < 4 ? $(nproc) : 4 ))}"
-disk_size="${VM_DISK:-50G}"
+disk_size="${VM_DISK:-60G}"
 base_url="${ISO_URL_BASE:-https://geo.mirror.pkgbuild.com/iso/latest}"
 iso=archlinux-x86_64.iso
 from_disk=0

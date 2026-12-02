@@ -6,7 +6,7 @@
 #   disk-setup.sh <disk> <passphrase-file>
 #
 # Layout: GPT, 1 GiB ESP (<disk>1), LUKS2 on the rest (<disk>2) opened as
-# cryptlvm, LVM VG vg0 with root (40G) and home (the rest), no swap (so the
+# cryptlvm, LVM VG vg0 with root (30G) and home (the rest), no swap (so the
 # no-swap branch of pre-install.sh runs). ext4/vfat, mounted at /mnt,
 # /mnt/efi and /mnt/home.
 set -euo pipefail
@@ -24,7 +24,7 @@ cryptsetup open --key-file "$key" "$(p 2)" cryptlvm
 
 pvcreate /dev/mapper/cryptlvm
 vgcreate vg0 /dev/mapper/cryptlvm
-lvcreate -L 40G vg0 -n root
+lvcreate -L 30G vg0 -n root
 lvcreate -l 100%FREE vg0 -n home
 
 mkfs.ext4 -q /dev/vg0/root
