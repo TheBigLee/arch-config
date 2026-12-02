@@ -1,4 +1,3 @@
----
 # Shared package lists and defaults — applies to all machines.
 # Machine-specific additions go in host_vars/<hostname>.yml
 
@@ -100,7 +99,7 @@ pacman_packages:
   - pwgen
   - steam
   - nextcloud-client
-  - gnome-keyring        # org.freedesktop.secrets for libsecret/qtkeychain (else pacman picks chipass)
+  - gnome-keyring # org.freedesktop.secrets for libsecret/qtkeychain (else pacman picks chipass)
   - syncthing
   - thunderbird
 
@@ -221,7 +220,7 @@ pacman_packages:
   - loupe
   - cups
   - nss-mdns
-  - tk  # git citool / gitk
+  - tk # git citool / gitk
 
 aur_packages:
   - 1password
@@ -292,7 +291,7 @@ chezmoi_repo: https://github.com/TheBigLee/dot-chezmoi
 tailnet_domain: vpn.bigli.io
 # deSEC API token for DNS-01, read with `op read` when /etc/lego/desec-token
 # is missing. Scope it to TXT records under vpn.bigli.io.
-t3_code_desec_token_op_ref: "op://TODO"
+t3_code_desec_token_op_ref: "op://Private/desec.io T3 Code API Token/credential"
 
 zellij_autolock_version: "0.2.2"
 
