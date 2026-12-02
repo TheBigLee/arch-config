@@ -52,10 +52,14 @@ Then run the pre-install script:
 
 ```bash
 curl -O https://raw.githubusercontent.com/TheBigLee/arch-config/main/pre-install.sh
-# Edit the variables at the top (LUKS_PART, EFI_PART, LVM_VG, HOSTNAME, USERNAME, ...)
+# Edit the variables at the top (LUKS_PART, EFI_PART, LVM_VG, USERNAME, ...)
 vim pre-install.sh
-bash pre-install.sh
+# The hostname is required and must match a file in ansible/host_vars/
+NEW_HOSTNAME=Thor bash pre-install.sh
 ```
+
+`NEW_HOSTNAME` is an environment variable, not an editable default: bash sets
+`$HOSTNAME` itself (to `archiso` on the ISO), so the script never reads that.
 
 What it does:
 - `pacstrap` — base, linux, lvm2, efibootmgr, networkmanager, zsh, plymouth, ...
