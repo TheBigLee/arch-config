@@ -105,7 +105,9 @@ After `install.sh` completes, the `50_secureboot` feature will have:
 - Enrolled them (including Microsoft CA for hardware firmware compatibility)
 - Signed all UKIs in `/efi/EFI/Linux/`
 
-Reboot into UEFI firmware setup and **enable Secure Boot**.
+Reboot into UEFI firmware setup and **enable Secure Boot**. (Some firmware,
+like the OVMF used by the ISO install test, enforces it as soon as the keys
+are enrolled.)
 
 To verify afterwards:
 
@@ -230,6 +232,36 @@ its own: user `ci` has passwordless sudo (so no become password is asked),
 commands run with `TERM=linux`, the image is upgraded and rebooted before the
 first run, and the repos are frozen before the second.
 
+## CI: ISO install test (LUKS and Secure Boot)
+
+`.github/workflows/iso-install.yml` installs a machine the way a real one is
+installed and checks the parts the cloud image can't: `pre-install.sh`, the
+UKI boot with LUKS, and `50_secureboot`. It runs weekly, on manual dispatch,
+and on pushes and PRs that touch the boot path (`pre-install.sh`,
+`install.sh`, the Secure Boot code, `ci/`).
+
+`ci/iso-install.sh` boots the current Arch ISO in a UEFI VM (QEMU q35, OVMF
+Secure Boot firmware in Setup Mode, `ci/start-iso-vm.sh`), sets up the disk
+as the `pre-install.sh` header describes (`ci/iso/disk-setup.sh`, CI only),
+runs `pre-install.sh` without prompts and boots the installed disk. The LUKS
+passphrase is typed over the serial console (`ci/iso/unlock-boot.sh`). Then
+it runs `install.sh` once (host `ci-uefi`, Secure Boot on), reboots and
+checks with `ci/check-secureboot.sh` that Secure Boot is enforcing, every
+EFI image is signed and the primary UKI entry booted. Finally it reinstalls
+`linux` and checks the same again, so re-signing after a kernel update is
+covered.
+
+Run it locally (needs `qemu-base`, `edk2-ovmf`, `cdrtools` or `genisoimage`,
+and `socat`; about 30 minutes):
+
+```bash
+ci/iso-install.sh            # logs in ./ci-logs, VM files in ~/.cache/arch-config-ci
+```
+
+CI-only additions to the installed system (`ci/iso/ci-access.sh`): openssh
+with the test's key, passwordless sudo for `ci`, lingering and `jq`. The
+idempotency check stays in the fresh-install test.
+
 ## pyinfra
 
 `pyinfra/` configures the machine with [pyinfra](https://pyinfra.com). It is
@@ -281,7 +313,7 @@ arch-config/
 ├── pre-install.sh              # Phase 1: pacstrap + chroot config (run from ISO)
 ├── install.sh                  # Phase 2: post-boot bootstrap
 ├── lint-packages.py            # report installed vs declared package drift
-├── ci/                         # fresh-install test: QEMU VM harness (see above)
+├── ci/                         # fresh-install and ISO install tests: QEMU VM harness (see above)
 ├── pyinfra/                    # system config with pyinfra (default, see above)
 ├── scripts/                    # local tests and helpers
 └── ansible/
@@ -292,7 +324,8 @@ arch-config/
     ├── host_vars/
     │   ├── Thor.yml            # desktop overrides
     │   ├── Freya.yml           # laptop overrides
-    │   └── ci.yml              # CI VM: only the switches CI needs
+    │   ├── ci.yml              # CI VM: only the switches CI needs
+    │   └── ci-uefi.yml         # ISO install test VM: as ci, with Secure Boot
     ├── tasks/                  # shared task files (multilib check)
     └── roles/
         ├── base/               # pacman packages, locale, timezone, hostname, shell, sudo
