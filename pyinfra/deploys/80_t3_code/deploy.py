@@ -1,7 +1,11 @@
 """T3 Code server, reachable only inside the tailnet (pyinfra only, no Ansible role).
 
-The server listens on 127.0.0.1 only; `tailscale serve` publishes it on the
-tailnet as http://<host>.<magicdns-domain>:3773 (e.g. http://freya.vpn.bigli.io:3773).
+The server listens on 127.0.0.1 only; `tailscale serve --tcp` forwards tailnet
+port 3773 to it, so it answers on every tailnet address:
+http://<host>.<magicdns-domain>:3773 (e.g. http://freya.vpn.bigli.io:3773) and
+the tailnet IPs. T3 linked environments need the IPv6 one
+(http://[fd7a:115c:a1e0::N]:3773): they accept plain http only for addresses
+they recognise as Tailscale.
 Plain HTTP because the Headscale control server issues no HTTPS certificates;
 WireGuard encrypts the traffic. Never Funnel, never T3 Connect (t3's cloud
 relay). Pair devices with `t3 pair` and open the pairing URL on the device.
@@ -103,6 +107,6 @@ if d.get("t3_code_tailscale_serve", True):
     tailscale_serve(
         name="Publish t3-code on the tailnet (tailnet only)",
         port=PORT,
-        target=f"http://127.0.0.1:{PORT}",
+        target=f"127.0.0.1:{PORT}",
         _sudo=True,
     )

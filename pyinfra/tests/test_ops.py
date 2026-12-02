@@ -278,10 +278,18 @@ def test_paperless_daemon_reload_only_on_change():
     assert "_if" in {k.arg for k in reloads[0].keywords}
 
 
+# `tailscale serve --tcp=3773 tcp://127.0.0.1:3773`: a raw TCP forward that
+# answers on every tailnet address (names and IPs alike).
 SERVE_STATUS = """{
+  "TCP": {"3773": {"TCPForward": "127.0.0.1:3773"}}
+}"""
+# The earlier HTTP proxy: matched by host name only, so a request to a tailnet
+# IP (as T3 linked environments need) got 404.
+WEB_STATUS = """{
   "TCP": {"3773": {"HTTP": true}},
   "Web": {"freya.vpn.bigli.io:3773": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:3773"}}}}
 }"""
+FUNNEL = ',\n  "AllowFunnel": {"freya.vpn.bigli.io:3773": true}\n}'
 
 
 @pytest.mark.parametrize(
@@ -290,32 +298,44 @@ SERVE_STATUS = """{
         (SERVE_STATUS, True),
         ("{}", False),
         ("", False),
-        (SERVE_STATUS.replace("127.0.0.1:3773", "127.0.0.1:3000"), False),
-        (SERVE_STATUS.replace("ts.net:3773", "ts.net:8443").replace("io:3773", "io:8443"), False),
+        (SERVE_STATUS.replace('"127.0.0.1:3773"', '"127.0.0.1:3000"'), False),
+        (SERVE_STATUS.replace('"3773"', '"8443"'), False),
+        (WEB_STATUS, False),
         # Funnel exposes it to the internet: never count that as configured.
-        (SERVE_STATUS[:-2] + ',\n  "AllowFunnel": {"freya.vpn.bigli.io:3773": true}\n}', False),
+        (SERVE_STATUS[:-2] + FUNNEL, False),
     ],
 )
 def test_tailscale_serve_configured(status, expected):
     from lib.ops import tailscale_serve_configured
 
-    assert tailscale_serve_configured(status, 3773, "http://127.0.0.1:3773") is expected
+    assert tailscale_serve_configured(status, 3773, "127.0.0.1:3773") is expected
 
 
 def test_tailscale_funnel_on():
     from lib.ops import tailscale_funnel_on
 
-    funnel = SERVE_STATUS[:-2] + ',\n  "AllowFunnel": {"freya.vpn.bigli.io:3773": true}\n}'
-    assert tailscale_funnel_on(funnel, 3773) is True
+    assert tailscale_funnel_on(SERVE_STATUS[:-2] + FUNNEL, 3773) is True
     assert tailscale_funnel_on(SERVE_STATUS, 3773) is False
     assert tailscale_funnel_on("", 3773) is False
 
 
-def test_tailscale_serve_command_is_plain_http():
-    # Headscale has no HTTPS certificates (tailscale serve --https fails with
-    # 501), so the tailnet endpoint is plain HTTP; WireGuard encrypts it.
-    from lib.ops import tailscale_serve_command
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [
+        ("{}", ["tailscale serve --bg --tcp=3773 tcp://127.0.0.1:3773"]),
+        # An HTTP handler on the port blocks a TCP forward: remove it first.
+        (
+            WEB_STATUS,
+            [
+                "tailscale serve --http=3773 off",
+                "tailscale serve --bg --tcp=3773 tcp://127.0.0.1:3773",
+            ],
+        ),
+    ],
+)
+def test_tailscale_serve_commands(status, expected):
+    # Plain TCP: Headscale has no HTTPS certificates (--https fails with 501);
+    # WireGuard encrypts the traffic.
+    from lib.ops import tailscale_serve_commands
 
-    assert tailscale_serve_command(3773, "http://127.0.0.1:3773") == (
-        "tailscale serve --bg --http=3773 http://127.0.0.1:3773"
-    )
+    assert tailscale_serve_commands(status, 3773, "127.0.0.1:3773") == expected

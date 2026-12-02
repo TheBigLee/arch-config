@@ -258,8 +258,11 @@ things earlier steps create, so always use `-y` there (`install.sh` does).
   `uv run pytest`.
 - `80_t3_code` (pyinfra only; on for Freya and Thor): the
   [T3 Code](https://t3.codes) server as a user service on `127.0.0.1:3773`,
-  published only on the tailnet with `tailscale serve` at
-  `http://<host>.vpn.bigli.io:3773`. Plain HTTP because the Headscale server
+  published only on the tailnet with a `tailscale serve --tcp` forward, at
+  `http://<host>.vpn.bigli.io:3773` and the host's tailnet IPs. To link two
+  machines (`t3 environment link`, Settings → Labs → Linked environments on
+  both), use the IPv6 address, e.g. `http://[fd7a:115c:a1e0::4]:3773`: T3
+  accepts plain http only for addresses it recognises as Tailscale. Plain HTTP because the Headscale server
   issues no HTTPS certificates; WireGuard encrypts it. Never Funnel or T3
   Connect. Afterwards, once per machine: sign in to an agent (e.g.
   `claude auth login`) and pair devices with `t3 pair`.

@@ -179,22 +179,34 @@ def tailscale_funnel_on(status_json: str, port: int) -> bool:
     return any(k.endswith(f":{port}") and v for k, v in funnel.items())
 
 
-def tailscale_serve_command(port: int, target: str) -> str:
-    """Plain HTTP on the tailnet: the Headscale control server issues no HTTPS
-    certificates (`--https` fails with 501). WireGuard encrypts the traffic."""
-    return f"tailscale serve --bg --http={int(port)} {shlex.quote(target)}"
+def _web_on_port(status: dict, port: int) -> bool:
+    return any(k.endswith(f":{port}") for k in (status.get("Web") or {}))
 
 
 def tailscale_serve_configured(status_json: str, port: int, target: str) -> bool:
-    """True when the tailnet endpoint on ``port`` proxies "/" to ``target``, without Funnel."""
+    """True when tailnet ``port`` is a raw TCP forward to ``target``
+    (host:port), with no HTTP handler on it and without Funnel."""
     if tailscale_funnel_on(status_json, port):
         return False
-    web = _serve_status(status_json).get("Web") or {}
-    return any(
-        host_port.endswith(f":{port}")
-        and ((cfg.get("Handlers") or {}).get("/") or {}).get("Proxy") == target
-        for host_port, cfg in web.items()
-    )
+    status = _serve_status(status_json)
+    forward = ((status.get("TCP") or {}).get(str(port)) or {}).get("TCPForward")
+    return forward == target and not _web_on_port(status, port)
+
+
+def tailscale_serve_commands(status_json: str, port: int, target: str) -> list[str]:
+    """Commands that make tailnet ``port`` a raw TCP forward to ``target``.
+
+    TCP, not `--http`: serve's HTTP proxy matches requests by host name, so a
+    tailnet IP (which T3 linked environments require for plain http) got 404.
+    Plain, not `--https`: the Headscale control server issues no HTTPS
+    certificates (501). WireGuard encrypts the traffic either way.
+    An HTTP handler on the port blocks a TCP forward, so it goes first."""
+    port = int(port)
+    commands = []
+    if _web_on_port(_serve_status(status_json), port):
+        commands.append(f"tailscale serve --http={port} off")
+    commands.append(f"tailscale serve --bg --tcp={port} {shlex.quote('tcp://' + target)}")
+    return commands
 
 
 def assert_multilib(repo_list: str) -> None:
@@ -419,7 +431,7 @@ def tailscale_serve(port: int, target: str):
     if tailscale_serve_configured(status, port, target):
         host.noop(f"tailnet :{port} -> {target}")
         return
-    yield tailscale_serve_command(port, target)
+    yield from tailscale_serve_commands(status, port, target)
 
 
 @operation()
