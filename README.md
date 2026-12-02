@@ -147,7 +147,7 @@ extra_services_enable: []
 Desktop dotfiles in the chezmoi repo are host-gated (`.chezmoiignore` and the
 monitor block in `~/.config/hypr/hyprland.lua`): add the new hostname there too.
 
-**3.** Run `pre-install.sh` on the new machine with `HOSTNAME=NewHost`, then `install.sh`.
+**3.** Run `pre-install.sh` on the new machine with `NEW_HOSTNAME=NewHost`, then `install.sh`.
 
 ---
 

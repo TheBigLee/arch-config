@@ -28,7 +28,7 @@ endgroup() { echo "::endgroup::"; }
 
 on_failure() {
   echo "::group::VM journal (last 200 lines)"
-  vm 'sudo journalctl -b --no-pager | tail -200' 2>/dev/null || true
+  timeout 30 "$here/ci/vm-exec.sh" 'sudo journalctl -b --no-pager | tail -200' 2>/dev/null || true
   echo "::endgroup::"
   echo "::group::serial console (tail)"
   tail -c 6000 "$iso_log" 2>/dev/null | tr -d '\033' || true

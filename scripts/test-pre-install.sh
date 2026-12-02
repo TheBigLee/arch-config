@@ -41,5 +41,8 @@ pr="$(grep -n -- "--label \"Arch Linux\" " "$script" | cut -d: -f1)"
 [[ -n "$fb" && -n "$pr" && "$fb" -lt "$pr" ]] \
   && pass "primary boot entry created last (boots first)" || failed "fallback entry created after the primary (line $fb vs $pr): firmware boots the fallback"
 
+# The README must not tell anyone to set HOSTNAME (ignored, see above).
+grep -nE '(^|[^_A-Z])HOSTNAME=' "$here/README.md" && failed "README still says HOSTNAME=" || pass "README uses NEW_HOSTNAME"
+
 bash -n "$script" && pass "syntax" || failed "syntax"
 exit $fail
