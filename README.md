@@ -212,7 +212,7 @@ In the UEFI setup, enable Wake on LAN / "Power on by PCI-E" and disable ErP.
 From the Raspberry Pi (log in with `ssh -A` so the laptop key is forwarded):
 
 ```bash
-wakeonlan 74:56:3c:b9:3e:a2        # from suspend or powered off
+wakeonlan <Thor MAC>               # from suspend or powered off
 ssh -p 2222 root@<Thor LAN IP>     # powered off only: type the LUKS passphrase
 ```
 
