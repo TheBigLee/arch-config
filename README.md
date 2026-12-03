@@ -219,6 +219,17 @@ ssh -p 2222 root@<Thor LAN IP>     # powered off only: type the LUKS passphrase
 The initramfs has its own host key, so it gets its own `[host]:2222` entry in
 `known_hosts`. Fingerprint, on Thor: `sudo tinysshd-printkey /etc/tinyssh/sshkeydir | ssh-keygen -lf -`.
 
+### Remote desktop (Thor, from Freya)
+
+`pyinfra/deploys/85_remote_desktop` (on with `remote_desktop_enabled: true`):
+wayvnc shares Thor's running Hyprland session on Thor's tailnet IP, port 5900.
+Only the tailnet nodes in `remote_desktop_allowed_peers` get through the
+nftables guard. Login is Thor's user password (PAM), encrypted with RSA-AES.
+
+```bash
+vncviewer thor:5900     # on Freya (tigervnc); accept the server key on first connect
+```
+
 ---
 
 ## CI: fresh-install test

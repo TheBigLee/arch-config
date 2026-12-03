@@ -36,3 +36,10 @@ uki_fallback: false
 remote_unlock_enabled: true
 remote_unlock_authorized_keys:
   - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBT8mlBe9dtarqd3vcrBw9zQzz2ktXAVqtVBVE/4ClAL bigli@Thor
+
+# pyinfra only (deploys/85_remote_desktop): wayvnc on the tailnet IP, port
+# 5900, Thor password (PAM) over RSA-AES. Only these tailnet nodes may connect.
+remote_desktop_enabled: true
+remote_desktop_allowed_peers:
+  - freya
+remote_desktop_xkb_layout: ch
