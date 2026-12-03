@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 # Features that are off unless the host data switches them on.
-DEFAULTS = {"paperless_ai": False, "t3_code": False}
+DEFAULTS = {"paperless_ai": False, "remote_unlock": False, "t3_code": False}
 
 
 def enabled_features(deploys_dir: Path, data: Mapping[str, Any]) -> list[Path]:

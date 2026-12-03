@@ -26,3 +26,13 @@ paperless_ai_enabled: true
 
 # pyinfra only (deploys/80_t3_code): T3 Code server, tailnet access only
 t3_code_enabled: true
+
+# pyinfra only (deploys/50_secureboot): no fallback UKI. The 512M ESP holds
+# only one ~265M UKI (Nvidia modules); a fallback build would fail mkinitcpio -P.
+uki_fallback: false
+
+# pyinfra only (deploys/55_remote_unlock): Wake-on-LAN, and LUKS unlock over
+# SSH from the initramfs on port 2222 (LAN only). ed25519 keys only.
+remote_unlock_enabled: true
+remote_unlock_authorized_keys:
+  - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBT8mlBe9dtarqd3vcrBw9zQzz2ktXAVqtVBVE/4ClAL bigli@Thor
