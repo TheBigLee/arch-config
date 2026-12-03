@@ -137,6 +137,22 @@ def srcinfo_version(srcinfo: str) -> str:
     return f"{epoch}{fields['pkgver']}-{fields['pkgrel']}"
 
 
+_PRESETS = re.compile(r"^PRESETS=.*$", re.M)
+_FALLBACK = re.compile(r"^fallback_\w+=.*\n?", re.M)
+
+
+def without_fallback_preset(text: str) -> str:
+    """mkinitcpio preset that builds only the default image (for an ESP with
+    no room for a second UKI)."""
+    text = _PRESETS.sub("PRESETS=('default')", text)
+    return re.sub(r"\n{3,}", "\n\n", _FALLBACK.sub("", text)).rstrip("\n") + "\n"
+
+
+def efi_bootnums(efibootmgr_output: str, label: str) -> list[str]:
+    """Boot numbers of the entries called exactly ``label``."""
+    return re.findall(rf"^Boot([0-9A-F]{{4}})[* ] {re.escape(label)}\t", efibootmgr_output, re.M)
+
+
 _UNSIGNED_UKI = re.compile(r"^\S+ (/efi/EFI/Linux/\S+\.efi) is not signed", re.M)
 
 
@@ -433,3 +449,34 @@ def command_unless_exists(path: str, command: str):
         host.noop(f"{path} exists")
         return
     yield command
+
+
+@operation()
+def ukis_rebuilt_if_stale(inputs: list[str], uki_dir: str = "/efi/EFI/Linux"):
+    """``mkinitcpio -P`` when one of ``inputs`` is newer than a UKI in
+    ``uki_dir`` (or there is none). Decided from mtimes at execution time, so a
+    rebuild that failed is tried again on the next run. sbctl's mkinitcpio post
+    hook signs the new UKIs."""
+    paths = " ".join(shlex.quote(p) for p in inputs)
+    stale = _run(
+        f"for u in {shlex.quote(uki_dir)}/*.efi; do"
+        f' if [ ! -e "$u" ]; then echo none; break; fi;'
+        f' find {paths} -newer "$u" -print -quit;'
+        " done 2>/dev/null || true",
+        _sudo=True,
+    )
+    if not stale:
+        host.noop("UKIs are newer than their inputs")
+        return
+    yield "mkinitcpio -P"
+
+
+@operation()
+def efi_boot_entries_absent(label: str):
+    """Delete every UEFI boot entry called exactly ``label``."""
+    nums = efi_bootnums(_run("efibootmgr"), label)
+    if not nums:
+        host.noop(f"no boot entry {label!r}")
+        return
+    for num in nums:
+        yield f"efibootmgr --quiet --delete-bootnum --bootnum {num}"
