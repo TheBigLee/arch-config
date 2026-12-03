@@ -26,3 +26,10 @@ paperless_ai_enabled: true
 
 # pyinfra only (deploys/80_t3_code): T3 Code server, tailnet access only
 t3_code_enabled: true
+
+# pyinfra only (deploys/85_remote_desktop): wayvnc on the tailnet IP, port
+# 5900, Thor password (PAM) over RSA-AES. Only these tailnet nodes may connect.
+remote_desktop_enabled: true
+remote_desktop_allowed_peers:
+  - freya
+remote_desktop_xkb_layout: ch
