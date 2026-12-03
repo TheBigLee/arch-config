@@ -200,6 +200,25 @@ cd ~/arch-config/ansible
 ansible-playbook -i inventory setup.yml --limit "$(hostname)" --ask-become-pass
 ```
 
+### Remote wake and LUKS unlock (Thor)
+
+`pyinfra/deploys/55_remote_unlock` (on with `remote_unlock_enabled: true`):
+a udev `.link` (`/etc/systemd/network/50-wake-on-lan.link`) turns on
+magic-packet Wake-on-LAN, and the initramfs runs an SSH
+server on port 2222 (LAN only, DHCP, no tailnet) that only asks for the LUKS
+passphrase. Allowed keys: `remote_unlock_authorized_keys` (ed25519 only).
+In the UEFI setup, enable Wake on LAN / "Power on by PCI-E" and disable ErP.
+
+From the Raspberry Pi (log in with `ssh -A` so the laptop key is forwarded):
+
+```bash
+wakeonlan <Thor MAC>               # from suspend or powered off
+ssh -p 2222 root@<Thor LAN IP>     # powered off only: type the LUKS passphrase
+```
+
+The initramfs has its own host key, so it gets its own `[host]:2222` entry in
+`known_hosts`. Fingerprint, on Thor: `sudo tinysshd-printkey /etc/tinyssh/sshkeydir | ssh-keygen -lf -`.
+
 ### Remote desktop (Thor, from Freya)
 
 `pyinfra/deploys/85_remote_desktop` (on with `remote_desktop_enabled: true`):
