@@ -1,4 +1,4 @@
-"""systemd service state (Ansible role: services)."""
+"""systemd service state."""
 
 from pyinfra import host
 from pyinfra.operations import systemd

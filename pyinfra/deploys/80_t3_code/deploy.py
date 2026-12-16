@@ -1,4 +1,4 @@
-"""T3 Code server, reachable only inside the tailnet (pyinfra only, no Ansible role).
+"""T3 Code server, reachable only inside the tailnet.
 
 The server listens on 127.0.0.1:3773 only. Caddy serves it over HTTPS on port
 3773 of the tailnet IPs, as https://<host>.<tailnet_domain>:3773 (e.g.

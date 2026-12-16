@@ -1,4 +1,4 @@
-"""Local LLM stack: Ollama (CUDA) + paperless-ai container (Ansible role: paperless_ai).
+"""Local LLM stack: Ollama (CUDA) + paperless-ai container.
 
 Runs only with paperless_ai_enabled: true. Not run in CI (no GPU in the VM).
 

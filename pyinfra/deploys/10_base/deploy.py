@@ -1,4 +1,4 @@
-"""Core packages and fundamental system settings (Ansible role: base)."""
+"""Core packages and fundamental system settings."""
 
 from pyinfra import host
 from pyinfra.facts.server import Home, User

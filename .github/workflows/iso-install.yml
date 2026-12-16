@@ -12,7 +12,7 @@ name: ISO install
       - install.sh
       - pyinfra/deploys/50_secureboot/**
       - pyinfra/lib/ops.py
-      - ansible/host_vars/ci-uefi.yml
+      - pyinfra/data/hosts/ci-uefi.yml
       - ci/**
       - .github/workflows/iso-install.yml
   pull_request:

@@ -40,7 +40,7 @@
 #       mkinitcpio with encrypt + lvm2 hooks, UKI output to /efi/EFI/Linux/
 #       kernel cmdline written to /etc/kernel/cmdline (embedded in UKI)
 #       efibootmgr UEFI boot entry pointing directly to the UKI (no bootloader)
-#       sbctl installed by Ansible post-boot (installing here breaks mkinitcpio — hook exits 1 without keys)
+#       sbctl installed by pyinfra post-boot (installing here breaks mkinitcpio — hook exits 1 without keys)
 set -euo pipefail
 
 # ==============================================================================
@@ -308,4 +308,4 @@ info "After booting into your new system:"
 info "  1. Log in as $USERNAME"
 info "  2. Run: ~/arch-config/install.sh"
 warn "Secure Boot is NOT yet active — enter UEFI setup and enable it after"
-warn "sbctl has enrolled your keys (done automatically by the Ansible secureboot role)."
+warn "sbctl has enrolled your keys (done automatically by pyinfra, deploys/50_secureboot)."

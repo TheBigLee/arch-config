@@ -1,7 +1,7 @@
 [project]
 name = "arch-config-pyinfra"
 version = "0.1.0"
-description = "pyinfra port of the arch-config Ansible setup"
+description = "arch-config machine setup"
 requires-python = ">=3.12"
 dependencies = ["pyinfra==3.11.2", "pyyaml"]
 

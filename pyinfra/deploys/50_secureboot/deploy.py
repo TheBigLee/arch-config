@@ -1,4 +1,4 @@
-"""Enroll custom Secure Boot keys with sbctl and sign the UKIs (Ansible role: secureboot).
+"""Enroll custom Secure Boot keys with sbctl and sign the UKIs.
 
 Tested by ci/iso-install.sh (UEFI VM, OVMF in Setup Mode, host ci-uefi):
 enrollment, enforcement after reboot, and re-signing after a kernel reinstall.

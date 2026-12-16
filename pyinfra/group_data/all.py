@@ -1,5 +1,5 @@
-# Host data comes from the Ansible YAML, picked by this machine's hostname,
-# like `ansible-playbook --limit "$(cat /etc/hostname)"` in install.sh.
+# Host data comes from data/packages.yml and data/hosts/<hostname>.yml,
+# picked by this machine's hostname.
 import sys
 from pathlib import Path
 
@@ -8,6 +8,4 @@ sys.path.insert(0, str(_here))
 
 from lib.data import load_host_data  # noqa: E402
 
-globals().update(
-    load_host_data(Path("/etc/hostname").read_text().strip(), _here.parent / "ansible")
-)
+globals().update(load_host_data(Path("/etc/hostname").read_text().strip(), _here / "data"))
