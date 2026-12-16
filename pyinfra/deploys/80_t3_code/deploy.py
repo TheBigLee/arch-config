@@ -17,6 +17,7 @@ from pyinfra.operations.util import any_changed
 
 from lib import t3_https as tls
 from lib.ops import _run, command_unless_exists, tailscale_serve_off, validated_file
+from lib.tailnet import tailnet_ips, warn_skip
 
 # renovate: datasource=github-releases depName=pingdotgg/t3code
 T3_VERSION = "0.1.13"
@@ -101,10 +102,14 @@ systemd.service(
     _if=any_changed(unit, version_link),
 )
 
-if d.get("t3_code_https", True):
+https = d.get("t3_code_https", True)
+# Caddy binds the tailnet IPs: skip HTTPS until the host joins the tailnet.
+ips = tailnet_ips() if https else []
+if https and not ips:
+    warn_skip("T3 Code HTTPS (Caddy on the tailnet IPs)")
+elif https:
     root = {"_sudo": True}
     domain = f"{d.hostname.lower()}.{d.tailnet_domain}"
-    ips = [ip for flag in ("-4", "-6") if (ip := _run(f"tailscale ip {flag} 2>/dev/null || true"))]
 
     pacman.packages(name="Install Caddy and lego", packages=["caddy", "lego"], **root)
 
