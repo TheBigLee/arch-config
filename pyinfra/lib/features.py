@@ -14,6 +14,15 @@ DEFAULTS = {
     "unifi_os": False,
 }
 
+# Features that bind or filter on tailnet IPs throughout. run.py skips them,
+# with a warning, while the host is not on the tailnet (see lib/tailnet.py).
+NEEDS_TAILNET = {"remote_desktop"}
+
+
+def needs_tailnet(deploy: Path) -> bool:
+    """True for the deploy.py of a feature in NEEDS_TAILNET."""
+    return deploy.parent.name.split("_", 1)[1] in NEEDS_TAILNET
+
 
 def enabled_features(deploys_dir: Path, data: Mapping[str, Any]) -> list[Path]:
     """deploy.py of every NN_<name> directory, in name order, kept when

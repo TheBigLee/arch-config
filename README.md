@@ -301,6 +301,16 @@ fine on a machine that is already set up (`--dry` is a preview there; it does
 not sync the pacman databases), but on a fresh machine some checks look at
 things earlier steps create, so always use `-y` there (`install.sh` does).
 
+On a fresh machine the first run cannot join the tailnet (Headscale needs an
+interactive login), so it skips the parts that bind tailnet IPs with a
+warning: `85_remote_desktop` and the HTTPS part of `80_t3_code`. Join, then
+run the deploy again:
+
+```bash
+sudo tailscale up --login-server=https://headscale.bigli.io   # approve the node in Headscale
+cd pyinfra && uv run pyinfra -y inventory.py run.py
+```
+
 - `deploys/NN_<feature>/deploy.py`: one feature each, run in numeric order.
   A feature is skipped when `<feature>_enabled` is false in the host data
   (`paperless_ai`, `remote_desktop`, `remote_unlock`, `t3_code` and

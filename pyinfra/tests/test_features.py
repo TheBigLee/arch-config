@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from lib.features import enabled_features
+from lib.features import enabled_features, needs_tailnet
 
 
 @pytest.fixture
@@ -58,3 +58,9 @@ def test_unifi_os_off_by_default(tmp_path, monkeypatch):
     (tmp_path / "90_unifi_os" / "deploy.py").write_text("")
     assert enabled_features(tmp_path, {}) == []
     assert names(enabled_features(tmp_path, {"unifi_os_enabled": True})) == ["90_unifi_os"]
+
+
+def test_needs_tailnet(tmp_path: Path):
+    assert needs_tailnet(tmp_path / "85_remote_desktop" / "deploy.py")
+    assert not needs_tailnet(tmp_path / "80_t3_code" / "deploy.py")
+    assert not needs_tailnet(tmp_path / "10_base" / "deploy.py")
