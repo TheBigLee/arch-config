@@ -50,3 +50,11 @@ def test_t3_code_off_by_default(tmp_path, monkeypatch):
     (tmp_path / "80_t3_code" / "deploy.py").write_text("")
     assert enabled_features(tmp_path, {}) == []
     assert names(enabled_features(tmp_path, {"t3_code_enabled": True})) == ["80_t3_code"]
+
+
+def test_unifi_os_off_by_default(tmp_path, monkeypatch):
+    monkeypatch.delenv("PYINFRA_FEATURES", raising=False)
+    (tmp_path / "90_unifi_os").mkdir()
+    (tmp_path / "90_unifi_os" / "deploy.py").write_text("")
+    assert enabled_features(tmp_path, {}) == []
+    assert names(enabled_features(tmp_path, {"unifi_os_enabled": True})) == ["90_unifi_os"]

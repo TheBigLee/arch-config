@@ -214,6 +214,15 @@ nftables guard. Login is Thor's user password (PAM), encrypted with RSA-AES.
 vncviewer thor:5900     # on Freya (tigervnc); accept the server key on first connect
 ```
 
+### UniFi OS Server (Thor)
+
+`pyinfra/deploys/90_unifi_os` (on with `unifi_os_enabled: true`) runs
+Ubiquiti's pinned installer once (`--non-interactive --network-mode pasta`).
+It creates the `uosserver` user, a rootless podman container and
+`uosserver.service`. After that, `uosserver-updater.service` keeps it up to
+date, and the pinned version only matters for a fresh install. Web UI:
+`https://thor:11443`. Back up from the UI (Settings → Control Plane → Backups).
+
 ---
 
 ## CI: fresh-install test
@@ -294,8 +303,8 @@ things earlier steps create, so always use `-y` there (`install.sh` does).
 
 - `deploys/NN_<feature>/deploy.py`: one feature each, run in numeric order.
   A feature is skipped when `<feature>_enabled` is false in the host data
-  (`paperless_ai`, `remote_desktop`, `remote_unlock` and `t3_code` are off
-  unless enabled).
+  (`paperless_ai`, `remote_desktop`, `remote_unlock`, `t3_code` and
+  `unifi_os` are off unless enabled).
 - `data/packages.yml` holds packages and settings for all machines;
   `data/hosts/<hostname>.yml` adds to them and overrides any key it sets
   (top-level keys replace, no deep merge).
@@ -346,7 +355,8 @@ arch-config/
     │   ├── 60_desktop/         # SDDM theme, GTK/cursor settings, input group
     │   ├── 70_chezmoi/         # chezmoi init --apply
     │   ├── 80_t3_code/         # T3 Code server on the tailnet
-    │   └── 85_remote_desktop/  # wayvnc on the tailnet (Thor), viewer on Freya
+    │   ├── 85_remote_desktop/  # wayvnc on the tailnet (Thor), viewer on Freya
+    │   └── 90_unifi_os/        # UniFi OS Server (Thor)
     ├── group_data/all.py       # loads data/ for this machine's hostname
     ├── lib/                    # data loading, feature selection, custom operations
     └── tests/                  # uv run pytest

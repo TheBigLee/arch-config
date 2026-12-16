@@ -14,13 +14,6 @@ extra_pacman_packages:
 # /etc/modprobe.d/nvidia.conf (desktop role): DRM modesetting + fbdev for Wayland
 nvidia_drm_options: "modeset=1 fbdev=1"
 
-extra_aur_packages:
-  - mongodb-bin
-  - unifi
-
-extra_services_enable:
-  - unifi.service
-
 # Local LLM stack: Ollama (CUDA) + paperless-ai on :3000
 paperless_ai_enabled: true
 
@@ -43,3 +36,6 @@ remote_desktop_enabled: true
 remote_desktop_allowed_peers:
   - freya
 remote_desktop_xkb_layout: ch
+
+# deploys/90_unifi_os: UniFi OS Server (rootless podman), web UI on :11443
+unifi_os_enabled: true
