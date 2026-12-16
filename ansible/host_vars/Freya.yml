@@ -18,6 +18,7 @@ extra_pacman_packages:
   - lib32-mesa
   - sof-firmware             # Audio firmware for ThinkPad X1
   - throttled                # Fix Intel CPU throttling on ThinkPad
+  - tigervnc                 # vncviewer for Thor's wayvnc (RSA-AES)
 
 extra_aur_packages: []
 
