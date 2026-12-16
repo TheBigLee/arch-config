@@ -102,6 +102,7 @@ pacman_packages:
   - gnome-keyring # org.freedesktop.secrets for libsecret/qtkeychain (else pacman picks chipass)
   - syncthing
   - thunderbird
+  - hunspell-de # de_CH spellchecking in Thunderbird (reads /usr/share/hunspell)
 
   # Base system (pacstrap / bootstrap)
   - base
