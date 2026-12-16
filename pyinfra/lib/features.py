@@ -11,6 +11,7 @@ DEFAULTS = {
     "remote_desktop": False,
     "remote_unlock": False,
     "t3_code": False,
+    "unifi_os": False,
 }
 
 
