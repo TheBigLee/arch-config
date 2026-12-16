@@ -13,7 +13,7 @@ extra_services_enable: []
 
 secureboot_enabled: true    # OVMF secboot firmware, keys enrolled by sbctl
 
-# pyinfra only (deploys/80_t3_code). The VM is not on a tailnet and has no
+# deploys/80_t3_code: the VM is not on a tailnet and has no
 # 1Password, so no HTTPS (Caddy + lego).
 t3_code_enabled: true
 t3_code_https: false

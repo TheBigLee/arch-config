@@ -14,8 +14,8 @@ Each layer has a clear scope:
 ```
 pre-install.sh      Run once from Arch ISO — pacstrap + chroot config
 install.sh          Run once after first boot — wires everything together
-pyinfra/            Idempotent system config — re-run any time (default)
-ansible/            Host data (YAML) for both tools; Ansible playbook as fallback
+pyinfra/            Idempotent system config — re-run any time
+pyinfra/data/       Host data (YAML): packages and settings, per machine
 chezmoi             Dotfiles — re-apply any time with chezmoi apply
 ```
 
@@ -54,7 +54,7 @@ Then run the pre-install script:
 curl -O https://raw.githubusercontent.com/TheBigLee/arch-config/main/pre-install.sh
 # Edit the variables at the top (LUKS_PART, EFI_PART, LVM_VG, USERNAME, ...)
 vim pre-install.sh
-# The hostname is required and must match a file in ansible/host_vars/
+# The hostname is required and must match a file in pyinfra/data/hosts/
 NEW_HOSTNAME=Thor bash pre-install.sh
 ```
 
@@ -86,13 +86,13 @@ What it does, in order:
 
 | Step | What happens |
 |------|-------------|
-| Install base deps | `pacman -S git base-devel ansible` |
+| Install base deps | `pacman -S git base-devel` |
 | Install paru | Builds from AUR if not present |
 | Install chezmoi | Via paru |
 | Clone config repo | Pulls this repo if not already present |
-| Run pyinfra | `uv run pyinfra -y inventory.py run.py` in `pyinfra/` — includes `chezmoi init --apply`. `PROVISIONER=ansible` runs the Ansible playbook instead |
+| Run pyinfra | `uv run pyinfra -y inventory.py run.py` in `pyinfra/` — includes `chezmoi init --apply` |
 
-The Hyprland desktop needs no installer: packages come from `ansible/vars/packages.yml`,
+The Hyprland desktop needs no installer: packages come from `pyinfra/data/packages.yml`,
 system settings (SDDM theme, GTK/cursor theme, `input` group) from the `60_desktop` feature,
 and all desktop dotfiles (Hyprland, waybar, rofi, kitty, …) from chezmoi.
 
@@ -122,16 +122,9 @@ From this point on, sbctl's mkinitcpio post hook re-signs the UKIs automatically
 
 ## Adding a new machine
 
-**1.** pyinfra needs no inventory entry: it picks `host_vars/<hostname>.yml` from
-`/etc/hostname`. For the Ansible fallback only, add it to `ansible/inventory`:
+**1.** Create `pyinfra/data/hosts/NewHost.yml`. pyinfra needs no inventory
+entry: it picks the file matching `/etc/hostname`.
 
-```ini
-[desktops]
-Thor     ansible_connection=local
-NewHost  ansible_connection=local
-```
-
-**2.** Create `ansible/host_vars/NewHost.yml`:
 
 ```yaml
 hostname: NewHost
@@ -147,7 +140,7 @@ extra_services_enable: []
 Desktop dotfiles in the chezmoi repo are host-gated (`.chezmoiignore` and the
 monitor block in `~/.config/hypr/hyprland.lua`): add the new hostname there too.
 
-**3.** Run `pre-install.sh` on the new machine with `NEW_HOSTNAME=NewHost`, then `install.sh`.
+**2.** Run `pre-install.sh` on the new machine with `NEW_HOSTNAME=NewHost`, then `install.sh`.
 
 ---
 
@@ -155,8 +148,8 @@ monitor block in `~/.config/hypr/hyprland.lua`): add the new hostname there too.
 
 ### Packages
 
-Declared in `ansible/vars/packages.yml` (all machines) and
-`ansible/host_vars/<hostname>.yml` (per machine). To find drift between what's
+Declared in `pyinfra/data/packages.yml` (all machines) and
+`pyinfra/data/hosts/<hostname>.yml` (per machine). To find drift between what's
 installed and what's declared:
 
 ```bash
@@ -173,7 +166,7 @@ chezmoi cd            # jump to the chezmoi source directory
 ```
 
 Dotfiles live in the separate [dot-chezmoi](https://github.com/TheBigLee/dot-chezmoi) repo
-(`chezmoi_repo` in `ansible/vars/packages.yml`). Machine-specific templating belongs there.
+(`chezmoi_repo` in `pyinfra/data/packages.yml`). Machine-specific templating belongs there.
 
 ### Re-running pyinfra
 
@@ -189,15 +182,6 @@ To run only specific features:
 
 ```bash
 PYINFRA_FEATURES=10_base,30_services uv run pyinfra -y --use-sudo-password inventory.py run.py
-```
-
-Use one tool per machine. Both write the same files, but with a different
-"Managed by" header, so alternating them rewrites those files every run.
-The Ansible fallback:
-
-```bash
-cd ~/arch-config/ansible
-ansible-playbook -i inventory setup.yml --limit "$(hostname)" --ask-become-pass
 ```
 
 ### Remote wake and LUKS unlock (Thor)
@@ -241,9 +225,8 @@ demand.
 
 It boots the official Arch cloud image in QEMU (`ci/start-vm.sh`), upgrades
 and reboots it, then runs the real `install.sh` twice as user `ci` over SSH,
-with `PROVISIONER=pyinfra` (the default). The second run must change nothing and
-fail nothing (`ci/assert-pyinfra-idempotent.sh`). The Ansible fallback is covered by the syntax check and script tests
-in the quick job (`ci/assert-idempotent.sh` checks an Ansible run the same way).
+The second run must change nothing and fail nothing
+(`ci/assert-pyinfra-idempotent.sh`).
 Before the second run, `ci/freeze-repos.sh` pins pacman to the first run's
 package databases, so packages released in between do not count as changes.
 
@@ -255,10 +238,10 @@ ci/fresh-install.sh          # logs in ./ci-logs, VM files in ~/.cache/arch-conf
 scripts/test-ci-vm.sh        # only check that the VM comes up as a normal machine
 ```
 
-The CI machine is the inventory host `ci`. Playbook differences from a real
-machine live only in `ansible/host_vars/ci.yml`; today that is
+The CI machine is host `ci`. Its differences from a real machine live only
+in `pyinfra/data/hosts/ci.yml`; today that is
 `secureboot_enabled: false` (the VM has no Secure Boot). The test harness adds
-its own: user `ci` has passwordless sudo (so no become password is asked),
+its own: user `ci` has passwordless sudo (so no sudo password is asked),
 commands run with `TERM=linux`, the image is upgraded and rebooted before the
 first run, and the repos are frozen before the second.
 
@@ -294,10 +277,8 @@ idempotency check stays in the fresh-install test.
 
 ## pyinfra
 
-`pyinfra/` configures the machine with [pyinfra](https://pyinfra.com). It is
-a port of the whole Ansible setup and the default since 2026-12; the Ansible
-playbook stays as a fallback (`PROVISIONER=ansible`) and nothing under
-`ansible/` depends on pyinfra.
+`pyinfra/` configures the machine with [pyinfra](https://pyinfra.com). It
+replaced the earlier Ansible playbook in 2026-12.
 
 ```bash
 ./install.sh                                   # bootstrap, then the pyinfra deploy
@@ -311,18 +292,18 @@ fine on a machine that is already set up (`--dry` is a preview there; it does
 not sync the pacman databases), but on a fresh machine some checks look at
 things earlier steps create, so always use `-y` there (`install.sh` does).
 
-- `deploys/NN_<feature>/deploy.py`: one feature per Ansible role (plus
-  `00_system` for the playbook's pre_tasks), run in numeric order. A feature
-  is skipped when `<feature>_enabled` is false in the host data
-  (`paperless_ai` is off unless enabled).
-- Data comes from the Ansible YAML (`vars/packages.yml`, `host_vars/`, role
-  defaults), with Ansible's precedence, so packages and settings are defined
-  once.
+- `deploys/NN_<feature>/deploy.py`: one feature each, run in numeric order.
+  A feature is skipped when `<feature>_enabled` is false in the host data
+  (`paperless_ai`, `remote_desktop`, `remote_unlock` and `t3_code` are off
+  unless enabled).
+- `data/packages.yml` holds packages and settings for all machines;
+  `data/hosts/<hostname>.yml` adds to them and overrides any key it sets
+  (top-level keys replace, no deep merge).
 - `lib/ops.py`: operations pyinfra does not ship, such as file writes checked
   with `visudo`/`nft` first, AUR installs, and the pinned SDDM theme checkout.
 - pyinfra is pinned with uv (`pyproject.toml`, `uv.lock`); tests:
   `uv run pytest`.
-- `80_t3_code` (pyinfra only; on for Freya and Thor): the
+- `80_t3_code` (on for Freya and Thor): the
   [T3 Code](https://t3.codes) server as a user service on `127.0.0.1:3773`,
   served over HTTPS on the tailnet only at `https://<host>.vpn.bigli.io:3773`.
   Caddy binds port 3773 of the tailnet IPs and proxies to T3. Headscale cannot
@@ -344,25 +325,29 @@ arch-config/
 ├── install.sh                  # Phase 2: post-boot bootstrap
 ├── lint-packages.py            # report installed vs declared package drift
 ├── ci/                         # fresh-install and ISO install tests: QEMU VM harness (see above)
-├── pyinfra/                    # system config with pyinfra (default, see above)
 ├── scripts/                    # local tests and helpers
-└── ansible/
-    ├── setup.yml               # main playbook
-    ├── inventory               # machine list
-    ├── vars/
-    │   └── packages.yml        # shared defaults (packages, services)
-    ├── host_vars/
-    │   ├── Thor.yml            # desktop overrides
-    │   ├── Freya.yml           # laptop overrides
-    │   ├── ci.yml              # CI VM: only the switches CI needs
-    │   └── ci-uefi.yml         # ISO install test VM: as ci, with Secure Boot
-    ├── tasks/                  # shared task files (multilib check)
-    └── roles/
-        ├── base/               # pacman packages, locale, timezone, hostname, shell, sudo
-        ├── aur/                # paru AUR installs
-        ├── services/           # systemd enable/disable (system + user)
-        ├── paperless_ai/       # Ollama + paperless-ai, ports limited to lo/tailscale0
-        ├── secureboot/         # sbctl key enrollment + UKI signing
-        ├── desktop/            # SDDM theme, GTK/cursor settings, input group
-        └── chezmoi/            # chezmoi init --apply
+└── pyinfra/                    # system config with pyinfra (see above)
+    ├── run.py, inventory.py    # entry point: uv run pyinfra -y inventory.py run.py
+    ├── data/
+    │   ├── packages.yml        # shared packages and settings, all machines
+    │   └── hosts/
+    │       ├── Thor.yml        # desktop overrides
+    │       ├── Freya.yml       # laptop overrides
+    │       ├── ci.yml          # CI VM: only the switches CI needs
+    │       └── ci-uefi.yml     # ISO install test VM: as ci, with Secure Boot
+    ├── deploys/
+    │   ├── 00_system/          # multilib, system upgrade
+    │   ├── 10_base/            # pacman packages, locale, timezone, hostname, shell, sudo
+    │   ├── 20_aur/             # paru AUR installs, PKGBUILD packages
+    │   ├── 30_services/        # systemd enable/disable (system + user)
+    │   ├── 40_paperless_ai/    # Ollama + paperless-ai, ports limited to lo/tailscale0
+    │   ├── 50_secureboot/      # sbctl key enrollment + UKI signing
+    │   ├── 55_remote_unlock/   # Wake-on-LAN, LUKS unlock over SSH (Thor)
+    │   ├── 60_desktop/         # SDDM theme, GTK/cursor settings, input group
+    │   ├── 70_chezmoi/         # chezmoi init --apply
+    │   ├── 80_t3_code/         # T3 Code server on the tailnet
+    │   └── 85_remote_desktop/  # wayvnc on the tailnet (Thor), viewer on Freya
+    ├── group_data/all.py       # loads data/ for this machine's hostname
+    ├── lib/                    # data loading, feature selection, custom operations
+    └── tests/                  # uv run pytest
 ```

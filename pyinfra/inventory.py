@@ -1,2 +1,2 @@
-# Each machine configures itself, like ansible_connection=local in Ansible.
+# Each machine configures itself over the local connector.
 hosts = ["@local"]

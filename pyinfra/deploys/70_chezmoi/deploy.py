@@ -1,4 +1,4 @@
-"""Dotfiles via chezmoi (Ansible role: chezmoi)."""
+"""Dotfiles via chezmoi."""
 
 from pyinfra import host
 from pyinfra.facts.server import Home

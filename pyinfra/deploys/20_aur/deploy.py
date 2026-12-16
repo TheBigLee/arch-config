@@ -1,4 +1,4 @@
-"""AUR packages via paru, and packages built from a PKGBUILD repo (Ansible role: aur).
+"""AUR packages via paru, and packages built from a PKGBUILD repo.
 
 paru must already be installed (install.sh does that). paru and makepkg run as
 the user and call sudo pacman themselves; with no terminal to answer, a

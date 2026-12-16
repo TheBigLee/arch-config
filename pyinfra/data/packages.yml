@@ -1,5 +1,6 @@
 # Shared package lists and defaults — applies to all machines.
-# Machine-specific additions go in host_vars/<hostname>.yml
+# Machine-specific additions and overrides go in hosts/<hostname>.yml,
+# which wins over this file for any key it sets.
 
 pacman_packages:
   # Base system
@@ -88,7 +89,6 @@ pacman_packages:
   - gitleaks
 
   # Misc
-  - ansible
   - chezmoi
   - github-cli
   - kitty
@@ -287,7 +287,7 @@ keyboard_layout: ch
 
 chezmoi_repo: https://github.com/TheBigLee/dot-chezmoi
 
-# pyinfra only (deploys/80_t3_code): HTTPS for T3 Code at
+# deploys/80_t3_code: HTTPS for T3 Code at
 # https://<hostname>.<tailnet_domain>:3773 (Headscale MagicDNS base_domain).
 tailnet_domain: vpn.bigli.io
 # deSEC API token for DNS-01, read with `op read` when /etc/lego/desec-token
@@ -296,6 +296,29 @@ t3_code_desec_token_op_ref: "op://Private/desec.io T3 Code API Token/credential"
 
 zellij_autolock_version: "0.2.2"
 
-# No default — must be set in host_vars/<hostname>.yml
+# No default — must be set in hosts/<hostname>.yml
 # hostname: ~
 # timezone: ~
+
+# ---- Desktop (deploys/60_desktop) -------------------------------------------
+# SDDM login theme (installed from git, pinned)
+sddm_theme_repo: https://github.com/LinuxBeginnings/simple-sddm-2.git
+sddm_theme_version: b26240ab69d1e3e7cafeca217983960cb92b991f
+
+# org.gnome.desktop.interface values, in `gsettings get` format
+desktop_gsettings:
+  gtk-theme: "'Flat-Remix-GTK-Blue-Dark'"
+  icon-theme: "'Flat-Remix-Blue-Dark'"
+  cursor-theme: "'Bibata-Modern-Ice'"
+  cursor-size: "24"
+  color-scheme: "'prefer-dark'"
+  font-name: "'Adwaita Sans 11'"
+
+# ---- paperless-ai (deploys/40_paperless_ai) ---------------------------------
+# Pin to a specific tag for reproducibility; "latest" re-pulls on every restart.
+paperless_ai_image: clusterzx/paperless-ai:latest
+
+# Ports reachable only from loopback and tailscale0 (paperless-ai, Ollama)
+paperless_ai_guarded_ports:
+  - 3000
+  - 11434

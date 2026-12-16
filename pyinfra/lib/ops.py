@@ -168,7 +168,7 @@ def aur_to_install(packages: list[str], installed: set[str], outdated: str) -> l
 
 
 def nft_ruleset(ports: list[int]) -> str:
-    """The local-guard nftables ruleset (as in the Ansible paperless_ai role)."""
+    """The local-guard nftables ruleset for paperless-ai and Ollama."""
     port_list = ", ".join(str(p) for p in ports)
     return (
         "#!/usr/bin/nft -f\n"
@@ -367,7 +367,7 @@ def git_pinned(src: str, dest: str, commit: str):
 @operation()
 def secureboot_enroll_and_sign():
     """Enroll custom Secure Boot keys (only while the firmware is in Setup
-    Mode) and sign every unsigned UKI, as the Ansible secureboot role does.
+    Mode) and sign every unsigned UKI.
     Tested by ci/iso-install.sh (UEFI VM, OVMF in Setup Mode)."""
     status = json.loads(_run("sbctl status --json"))
     if status.get("setup_mode"):
@@ -426,7 +426,7 @@ def tailscale_serve_off(port: int):
 @operation()
 def owned_by_root_recursive(path: str):
     """chown -R root:root when any file under ``path`` is not root-owned
-    (like Ansible's ``recurse: true``; files.directory checks only the top)."""
+    (files.directory checks only the top)."""
     q = shlex.quote(path)
     if not _run(f"find {q} \\( ! -user root -o ! -group root \\) -print -quit 2>/dev/null"):
         host.noop(f"{path} is root-owned")

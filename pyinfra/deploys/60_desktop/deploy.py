@@ -1,7 +1,7 @@
-"""System-level parts of the Hyprland desktop (Ansible role: desktop).
+"""System-level parts of the Hyprland desktop.
 
 Dotfiles come from chezmoi; theme, icon, cursor and Kvantum packages are in
-ansible/vars/packages.yml.
+data/packages.yml.
 """
 
 from pyinfra import host

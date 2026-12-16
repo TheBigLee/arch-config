@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Lint installed packages against ansible/vars/packages.yml + host_vars/<hostname>.yml.
-Reports packages installed explicitly but not tracked in Ansible.
+Lint installed packages against pyinfra/data/packages.yml + hosts/<hostname>.yml.
+Reports packages installed explicitly but not tracked there.
 """
 
 import subprocess
@@ -15,7 +15,8 @@ except ImportError:
     sys.exit(1)
 
 REPO = Path(__file__).parent
-VARS_FILE = REPO / "ansible/vars/packages.yml"
+DATA_DIR = REPO / "pyinfra/data"
+VARS_FILE = DATA_DIR / "packages.yml"
 
 def get_hostname():
     result = subprocess.run(["hostnamectl", "hostname"], capture_output=True, text=True)
@@ -43,7 +44,7 @@ def installed_aur():
 
 def main():
     hostname = get_hostname()
-    host_vars_file = REPO / f"ansible/host_vars/{hostname}.yml"
+    host_vars_file = DATA_DIR / "hosts" / f"{hostname}.yml"
 
     base = load_yaml(VARS_FILE)
     host = load_yaml(host_vars_file)
