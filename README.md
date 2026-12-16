@@ -294,7 +294,8 @@ things earlier steps create, so always use `-y` there (`install.sh` does).
 
 - `deploys/NN_<feature>/deploy.py`: one feature each, run in numeric order.
   A feature is skipped when `<feature>_enabled` is false in the host data
-  (`paperless_ai`, `remote_unlock` and `t3_code` are off unless enabled).
+  (`paperless_ai`, `remote_desktop`, `remote_unlock` and `t3_code` are off
+  unless enabled).
 - `data/packages.yml` holds packages and settings for all machines;
   `data/hosts/<hostname>.yml` adds to them and overrides any key it sets
   (top-level keys replace, no deep merge).
@@ -344,7 +345,8 @@ arch-config/
     │   ├── 55_remote_unlock/   # Wake-on-LAN, LUKS unlock over SSH (Thor)
     │   ├── 60_desktop/         # SDDM theme, GTK/cursor settings, input group
     │   ├── 70_chezmoi/         # chezmoi init --apply
-    │   └── 80_t3_code/         # T3 Code server on the tailnet
+    │   ├── 80_t3_code/         # T3 Code server on the tailnet
+    │   └── 85_remote_desktop/  # wayvnc on the tailnet (Thor), viewer on Freya
     ├── group_data/all.py       # loads data/ for this machine's hostname
     ├── lib/                    # data loading, feature selection, custom operations
     └── tests/                  # uv run pytest
