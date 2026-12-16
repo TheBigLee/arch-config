@@ -7,7 +7,7 @@ temporary NOPASSWD rule for pacman exists only while they run (lib.ops).
 
 from pyinfra import host
 from pyinfra.facts.server import Home, User
-from pyinfra.operations import files, git
+from pyinfra.operations import files, git, server
 
 from lib.ops import AUR_RULE, aur_packages, command_available, pkgbuild_package
 
@@ -21,6 +21,24 @@ command_available(name="Ensure paru is available", command="paru", hint="install
 # rule behind. Remove it first; "changed" here means a leftover was found.
 files.file(
     name="Remove leftover temporary pacman sudo rule", path=AUR_RULE, present=False, _sudo=True
+)
+
+# paru imports PGP keys (validpgpkeys) with gpg, whose dirmngr tries the
+# keyserver's IPv6 address without falling back to IPv4. On a host with an
+# IPv6 address but no working IPv6 route (Thor) that fails with
+# "keyserver receive failed: No route to host". IPv4 works everywhere.
+files.directory(name="Ensure ~/.gnupg exists", path=f"{home}/.gnupg", mode="0700")
+dirmngr_conf = files.line(
+    name="Keyserver lookups over IPv4 only (dirmngr)",
+    path=f"{home}/.gnupg/dirmngr.conf",
+    line="^disable-ipv6$",
+    replace="disable-ipv6",
+)
+# A running dirmngr keeps its old config; gpg starts a new one on demand.
+server.shell(
+    name="Restart dirmngr after a config change",
+    commands=["gpgconf --kill dirmngr"],
+    _if=dirmngr_conf.did_change,
 )
 
 packages = d.aur_packages + (d.get("extra_aur_packages") or [])
